@@ -31,6 +31,11 @@ labeling/queries/raw/
 
 # --- Backend response cache (raw SerpApi JSON) ---
 backend/app/cache/*.json
+backend/app/cache/*.jsonl
+backend/app/cache/*.tmp
+backend/app/cache/images/
+spike_detect_out/
+backend/scripts/spike_results*.json
 
 # --- Large artifacts / weights / media ---
 *.pt

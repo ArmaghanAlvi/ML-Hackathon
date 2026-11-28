@@ -1,0 +1,676 @@
+{
+  "version": 1,
+  "spec": "see docs/contracts.md C7",
+  "_status": "PROPOSED by Stream C (2026-11-27). Needs team approval before it replaces shared/ranking_test_vectors.json.",
+  "_interpretations": [
+    "Rated pool = candidates with a non-null rating. C (mean rating) and m (median review count) are computed over the rated pool only.",
+    "adjusted_rating, top_rated, frontier and best_value contain rated-pool ids only; top_cheapest includes unrated candidates.",
+    "m is the statistical median (even count: mean of the two middle values), then max(m, 1). Null review_count counts as 0.",
+    "Ties: top_cheapest -> lower price, then input order. top_rated -> higher adj, then higher review_count, then input order. best_value -> higher score, then input order.",
+    "Prices <= 0 are excluded from the pool."
+  ],
+  "cases": [
+    {
+      "name": "basic_mixed_pool",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 20.0,
+            "rating": 4.5,
+            "review_count": 1000
+          },
+          {
+            "id": "b",
+            "price": 15.0,
+            "rating": 4.0,
+            "review_count": 200
+          },
+          {
+            "id": "c",
+            "price": 30.0,
+            "rating": 4.8,
+            "review_count": 5000
+          },
+          {
+            "id": "d",
+            "price": 25.0,
+            "rating": 4.2,
+            "review_count": 50
+          },
+          {
+            "id": "e",
+            "price": 18.0,
+            "rating": 3.9,
+            "review_count": 800
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.402222222,
+          "b": 4.224,
+          "c": 4.728275862,
+          "d": 4.275294118,
+          "e": 4.09
+        },
+        "top_cheapest": [
+          "b",
+          "e",
+          "a"
+        ],
+        "top_rated": [
+          "c",
+          "a",
+          "d"
+        ],
+        "frontier": [
+          "a",
+          "b",
+          "c"
+        ],
+        "best_value": [
+          "b",
+          "a",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "null_review_count_counts_as_zero",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 10.0,
+            "rating": 5.0,
+            "review_count": null
+          },
+          {
+            "id": "b",
+            "price": 12.0,
+            "rating": 4.6,
+            "review_count": 300
+          },
+          {
+            "id": "c",
+            "price": 14.0,
+            "rating": 4.4,
+            "review_count": 100
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.666666667,
+          "b": 4.616666667,
+          "c": 4.533333333
+        },
+        "top_cheapest": [
+          "a",
+          "b",
+          "c"
+        ],
+        "top_rated": [
+          "a",
+          "b",
+          "c"
+        ],
+        "frontier": [
+          "a"
+        ],
+        "best_value": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "null_rating_only_in_cheapest",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 9.0,
+            "rating": null,
+            "review_count": null
+          },
+          {
+            "id": "b",
+            "price": 12.0,
+            "rating": 4.6,
+            "review_count": 300
+          },
+          {
+            "id": "c",
+            "price": 14.0,
+            "rating": 4.4,
+            "review_count": 100
+          },
+          {
+            "id": "d",
+            "price": 11.0,
+            "rating": 4.1,
+            "review_count": 40
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "b": 4.541666667,
+          "c": 4.383333333,
+          "d": 4.29047619
+        },
+        "top_cheapest": [
+          "a",
+          "d",
+          "b"
+        ],
+        "top_rated": [
+          "b",
+          "c",
+          "d"
+        ],
+        "frontier": [
+          "b",
+          "d"
+        ],
+        "best_value": [
+          "b",
+          "d",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "top_rated_tie_broken_by_review_count",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 10.0,
+            "rating": 4.0,
+            "review_count": 1
+          },
+          {
+            "id": "b",
+            "price": 11.0,
+            "rating": 4.0,
+            "review_count": 1
+          },
+          {
+            "id": "c",
+            "price": 12.0,
+            "rating": 4.0,
+            "review_count": 3
+          },
+          {
+            "id": "d",
+            "price": 13.0,
+            "rating": 4.0,
+            "review_count": 1
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.0,
+          "b": 4.0,
+          "c": 4.0,
+          "d": 4.0
+        },
+        "top_cheapest": [
+          "a",
+          "b",
+          "c"
+        ],
+        "top_rated": [
+          "c",
+          "a",
+          "b"
+        ],
+        "frontier": [
+          "a"
+        ],
+        "best_value": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "all_equal_pool_norm_is_half",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 20.0,
+            "rating": 4.0,
+            "review_count": 100
+          },
+          {
+            "id": "b",
+            "price": 20.0,
+            "rating": 4.0,
+            "review_count": 100
+          },
+          {
+            "id": "c",
+            "price": 20.0,
+            "rating": 4.0,
+            "review_count": 100
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.0,
+          "b": 4.0,
+          "c": 4.0
+        },
+        "top_cheapest": [
+          "a",
+          "b",
+          "c"
+        ],
+        "top_rated": [
+          "a",
+          "b",
+          "c"
+        ],
+        "frontier": [
+          "a",
+          "b",
+          "c"
+        ],
+        "best_value": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "dominated_candidate_off_frontier",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 10.0,
+            "rating": 4.8,
+            "review_count": 2000
+          },
+          {
+            "id": "b",
+            "price": 15.0,
+            "rating": 4.5,
+            "review_count": 500
+          },
+          {
+            "id": "c",
+            "price": 8.0,
+            "rating": 4.0,
+            "review_count": 300
+          },
+          {
+            "id": "d",
+            "price": 12.0,
+            "rating": 4.9,
+            "review_count": 4000
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.703846154,
+          "b": 4.535714286,
+          "c": 4.443548387,
+          "d": 4.816666667
+        },
+        "top_cheapest": [
+          "c",
+          "a",
+          "d"
+        ],
+        "top_rated": [
+          "d",
+          "a",
+          "b"
+        ],
+        "frontier": [
+          "a",
+          "c",
+          "d"
+        ],
+        "best_value": [
+          "d",
+          "a",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "cheapest_tie_keeps_input_order",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 10.0,
+            "rating": 4.0,
+            "review_count": 10
+          },
+          {
+            "id": "b",
+            "price": 10.0,
+            "rating": 4.4,
+            "review_count": 10
+          },
+          {
+            "id": "c",
+            "price": 9.0,
+            "rating": 3.5,
+            "review_count": 10
+          },
+          {
+            "id": "d",
+            "price": 11.0,
+            "rating": 4.9,
+            "review_count": 10
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.1,
+          "b": 4.3,
+          "c": 3.85,
+          "d": 4.55
+        },
+        "top_cheapest": [
+          "c",
+          "a",
+          "b"
+        ],
+        "top_rated": [
+          "d",
+          "b",
+          "a"
+        ],
+        "frontier": [
+          "b",
+          "c",
+          "d"
+        ],
+        "best_value": [
+          "b",
+          "c",
+          "d"
+        ]
+      }
+    },
+    {
+      "name": "weight_one_rating_only",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 50.0,
+            "rating": 4.9,
+            "review_count": 900
+          },
+          {
+            "id": "b",
+            "price": 10.0,
+            "rating": 3.8,
+            "review_count": 900
+          },
+          {
+            "id": "c",
+            "price": 25.0,
+            "rating": 4.4,
+            "review_count": 900
+          },
+          {
+            "id": "d",
+            "price": 5.0,
+            "rating": 3.0,
+            "review_count": 900
+          }
+        ],
+        "weight": 1.0
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.4625,
+          "b": 3.9125,
+          "c": 4.2125,
+          "d": 3.5125
+        },
+        "top_cheapest": [
+          "d",
+          "b",
+          "c"
+        ],
+        "top_rated": [
+          "a",
+          "c",
+          "b"
+        ],
+        "frontier": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "best_value": [
+          "a",
+          "c",
+          "b"
+        ]
+      }
+    },
+    {
+      "name": "weight_zero_price_only",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 50.0,
+            "rating": 4.9,
+            "review_count": 900
+          },
+          {
+            "id": "b",
+            "price": 10.0,
+            "rating": 3.8,
+            "review_count": 900
+          },
+          {
+            "id": "c",
+            "price": 25.0,
+            "rating": 4.4,
+            "review_count": 900
+          },
+          {
+            "id": "d",
+            "price": 5.0,
+            "rating": 3.0,
+            "review_count": 900
+          }
+        ],
+        "weight": 0.0
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.4625,
+          "b": 3.9125,
+          "c": 4.2125,
+          "d": 3.5125
+        },
+        "top_cheapest": [
+          "d",
+          "b",
+          "c"
+        ],
+        "top_rated": [
+          "a",
+          "c",
+          "b"
+        ],
+        "frontier": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "best_value": [
+          "d",
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "name": "fewer_than_three",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 19.99,
+            "rating": 4.2,
+            "review_count": 12
+          },
+          {
+            "id": "b",
+            "price": 24.5,
+            "rating": 4.7,
+            "review_count": 48
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.378571429,
+          "b": 4.603846154
+        },
+        "top_cheapest": [
+          "a",
+          "b"
+        ],
+        "top_rated": [
+          "b",
+          "a"
+        ],
+        "frontier": [
+          "a",
+          "b"
+        ],
+        "best_value": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "name": "single_candidate",
+      "input": {
+        "candidates": [
+          {
+            "id": "only",
+            "price": 33.0,
+            "rating": 4.1,
+            "review_count": 7
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "only": 4.1
+        },
+        "top_cheapest": [
+          "only"
+        ],
+        "top_rated": [
+          "only"
+        ],
+        "frontier": [
+          "only"
+        ],
+        "best_value": [
+          "only"
+        ]
+      }
+    },
+    {
+      "name": "even_count_median_and_min_m",
+      "input": {
+        "candidates": [
+          {
+            "id": "a",
+            "price": 10.0,
+            "rating": 4.0,
+            "review_count": 0
+          },
+          {
+            "id": "b",
+            "price": 12.0,
+            "rating": 5.0,
+            "review_count": 0
+          },
+          {
+            "id": "c",
+            "price": 9.0,
+            "rating": 3.0,
+            "review_count": 1
+          },
+          {
+            "id": "d",
+            "price": 15.0,
+            "rating": 4.5,
+            "review_count": 2
+          }
+        ],
+        "weight": 0.5
+      },
+      "expected": {
+        "adjusted_rating": {
+          "a": 4.125,
+          "b": 4.125,
+          "c": 3.5625,
+          "d": 4.375
+        },
+        "top_cheapest": [
+          "c",
+          "a",
+          "b"
+        ],
+        "top_rated": [
+          "d",
+          "a",
+          "b"
+        ],
+        "frontier": [
+          "a",
+          "c",
+          "d"
+        ],
+        "best_value": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    }
+  ]
+}

@@ -21,6 +21,24 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173"  # comma-separated
     HF_MATCHER_REPO: str = ""
 
+    # SerpApi (Stage 4b)
+    SERPAPI_TIMEOUT_S: float = 30.0      # Lens can take several seconds
+    SHOPPING_ENABLED: bool = True        # one extra search per new query (refinements reuse Lens)
+    SERP_GL: str = "us"                  # country
+    SERP_HL: str = "en"                  # language
+    MAX_LENS_CANDIDATES: int = 20
+    MAX_SHOPPING_CANDIDATES: int = 10
+
+    # Detection (Stage 4c); the CP1 decision goes in docs/decisions.md
+    DETECTOR: str = "none"               # "none" = whole image / user box, "yolo" = ultralytics
+    DETECTOR_WEIGHTS: str = "yolo26n.pt"
+    CROP_PADDING: float = 0.05           # fraction of the box size added on each side
+
+    # Image fetching (Stage 4d)
+    IMAGE_FETCH_TIMEOUT_S: float = 5.0
+    IMAGE_FETCH_WORKERS: int = 8
+    MAX_IMAGE_BYTES: int = 8_000_000     # per downloaded image and per base64 upload
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]

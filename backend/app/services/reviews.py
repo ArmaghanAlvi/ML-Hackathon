@@ -5,7 +5,8 @@ Purpose: wrap ml.inference.reviews.score_reviews (contract C3). Later: fetch rev
 few products only (cached via serp.py/cache.py), compute trust_rating and pick the 2-3 most
 informative reviews per card.
 
-STUB: review fetching and trust_rating are not implemented yet; scoring calls the C3 stub.
+STUB: review fetching is not implemented yet (Stage 7e, Tue 12/1). trust_rating below is the
+placeholder formula from this docstring; swap in Stream B's formula once it is in docs/decisions.md.
 """
 from __future__ import annotations
 
@@ -18,5 +19,18 @@ def score(texts: list[str]) -> list[float]:
 
 
 def trust_rating(ratings: list[float], texts: list[str]) -> float | None:
-    """Helpfulness-weighted mean rating for one product."""
-    raise NotImplementedError("TODO: Stage 7e (trust_rating)")
+    """Helpfulness-weighted mean rating for one product.
+
+    trust = sum(h_i * r_i) / sum(h_i), where h_i = P(helpful) of review i from score_reviews.
+    Returns None if there are no reviews or every helpfulness weight is 0.
+    """
+    if len(ratings) != len(texts):
+        raise ValueError("ratings and texts must have the same length")
+    if not ratings:
+        return None
+    weights = score(texts)
+    total = sum(weights)
+    if total <= 0:
+        return None
+    value = sum(w * r for w, r in zip(weights, ratings)) / total
+    return min(max(value, 0.0), 5.0)
