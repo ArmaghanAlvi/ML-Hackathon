@@ -1,6 +1,6 @@
 // Owner: Stream D · Roadmap: Stage 5d
 // Purpose: one candidate: image, title, price, listed + adjusted rating, store link, match label.
-import type { Candidate } from '../types/api'
+import type { Candidate, MatchLabel } from '../types/api'
 import type { DevCandidate } from '../dev/types'
 
 export function formatPrice(c: Candidate): string {
@@ -13,13 +13,13 @@ export function formatPrice(c: Candidate): string {
   }
 }
 
-const matchBadgeStyle: Record<Candidate['match_label'], string> = {
+const matchBadgeStyle: Record<MatchLabel, string> = {
   identical: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
   similar: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   none: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200',
 }
 
-const matchLabel: Record<Candidate['match_label'], string> = {
+const matchLabel: Record<MatchLabel, string> = {
   identical: 'Identical',
   similar: 'Similar',
   none: 'None',
@@ -32,9 +32,11 @@ export default function ProductCard({ candidate: c }: { candidate: Candidate & P
         <img src={c.image_url} alt="" className="h-24 w-24 flex-none rounded object-cover" loading="lazy" />
       )}
       <div className="min-w-0 space-y-2 text-sm">
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${matchBadgeStyle[c.match_label]}`}>
-          {matchLabel[c.match_label]}
-        </span>
+        {c.match_label != null && (
+          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${matchBadgeStyle[c.match_label]}`}>
+            {matchLabel[c.match_label]}
+          </span>
+        )}
         <h3 className="line-clamp-2 font-semibold">{c.title || 'Untitled product'}</h3>
         <p className="font-semibold">{formatPrice(c)}</p>
         <p className="text-slate-600 dark:text-slate-400">
