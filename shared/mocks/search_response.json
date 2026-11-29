@@ -36,12 +36,14 @@
       "rating": 4.8,
       "review_count": 12450,
       "adjusted_rating": 4.784,
-      "trust_rating": null,
+      "trust_rating": 4.48,
       "source": "Amazon",
       "link": "https://example.com/products/c1",
       "image_url": "https://placehold.co/400x400/png?text=c1",
       "match_label": "identical",
       "match_score": 0.94,
+      "condition": "new",
+      "reviews_scanned": 12,
       "top_reviews": [
         "Keeps ice overnight even in a hot car.",
         "Lid seal is great, no leaks in my bag."
@@ -62,6 +64,8 @@
       "image_url": "https://placehold.co/400x400/png?text=c2",
       "match_label": "identical",
       "match_score": 0.91,
+      "condition": null,
+      "reviews_scanned": null,
       "top_reviews": [
         "Same bottle as Amazon, cheaper on sale."
       ]
@@ -81,6 +85,8 @@
       "image_url": "https://placehold.co/400x400/png?text=c3",
       "match_label": "identical",
       "match_score": 0.86,
+      "condition": null,
+      "reviews_scanned": null,
       "top_reviews": []
     },
     {
@@ -98,6 +104,8 @@
       "image_url": "https://placehold.co/400x400/png?text=c4",
       "match_label": "similar",
       "match_score": 0.74,
+      "condition": null,
+      "reviews_scanned": null,
       "top_reviews": [
         "Great value with three lids."
       ]
@@ -117,6 +125,8 @@
       "image_url": "https://placehold.co/400x400/png?text=c5",
       "match_label": "similar",
       "match_score": 0.69,
+      "condition": "refurbished",
+      "reviews_scanned": null,
       "top_reviews": [
         "Dents easily but holds temperature well."
       ]
@@ -136,6 +146,8 @@
       "image_url": "https://placehold.co/400x400/png?text=c6",
       "match_label": "similar",
       "match_score": 0.63,
+      "condition": null,
+      "reviews_scanned": null,
       "top_reviews": []
     },
     {
@@ -153,6 +165,8 @@
       "image_url": "https://placehold.co/400x400/png?text=c7",
       "match_label": "none",
       "match_score": 0.31,
+      "condition": null,
+      "reviews_scanned": null,
       "top_reviews": []
     },
     {
@@ -170,6 +184,8 @@
       "image_url": "https://placehold.co/400x400/png?text=c8",
       "match_label": "none",
       "match_score": 0.42,
+      "condition": null,
+      "reviews_scanned": null,
       "top_reviews": []
     }
   ],
@@ -204,5 +220,6 @@
     "match": 210.0,
     "rank": 2.0,
     "total": 4387.0
-  }
+  },
+  "mode": "image"
 }

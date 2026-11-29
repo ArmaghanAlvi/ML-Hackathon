@@ -5,6 +5,8 @@
 //
 // Pool: candidates with match_label identical|similar, non-null price, (rating lists) non-null rating.
 
+export const RANKING_STUB = true // set to false when implemented (Stream D, Stage 5e)
+
 export interface RankInput {
   id: string
   price: number

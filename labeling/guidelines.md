@@ -55,5 +55,5 @@ Each photo is assigned to `calibration` or `test` in `queries/manifest.csv`, spl
 Multipacks count as identical, so price comparisons across pack sizes aren't per unit.
 
 ## Changelog
-- v1 (Sat 11/28): draft by Stream B; Identical = same `parent_asin`; buyability excluded from the label. Pending confirmation from Stream A.
+- v1 (Sat 11/28): draft by Stream B; Identical = same `parent_asin`; buyability excluded from the label. Agreed with Stream A (Sat 11/28).
 - v1.1 (Sat 11/28): restored from the pre-v1 file: where labels go (`labels.csv`, C6), the labelers (B and D), kappa reported in `docs/evaluation.md`, and the calibration/test split rules. Added: `unsure` is never written to `labels.csv`.

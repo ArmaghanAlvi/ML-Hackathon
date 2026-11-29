@@ -9,6 +9,7 @@ import PipelineAnimation from '../components/PipelineAnimation'
 import ProductCard from '../components/ProductCard'
 import TopThreeList from '../components/TopThreeList'
 import ValueScatter from '../components/ValueScatter'
+import { USE_MOCKS } from '../api/client'
 import { mergeStandIns } from '../dev/mergeStandIns'
 import type { DevCandidate, DevSearchResponse } from '../dev/types'
 import type { SearchResponse } from '../types/api'
@@ -49,7 +50,12 @@ function Group({ title, items }: { title: string; items: DevCandidate[] }) {
 export default function Results({ value, onChange, onSearch, result, loading, error }: Props) {
   const [activeTab, setActiveTab] = useState<'items' | 'suggestions'>('items')
   const [selectedSuggestion, setSelectedSuggestion] = useState<number | null>(null)
-  const response: DevSearchResponse | null = result ? mergeStandIns(result.response) : null
+  // Sample stand-ins (extra "none" products, suggestion chips) only in mock mode, never in live results.
+  const response: DevSearchResponse | null = result
+    ? USE_MOCKS
+      ? mergeStandIns(result.response)
+      : result.response
+    : null
   const imageSrc = result?.imageSrc ?? null
   const suggestions = response?.suggestions ?? []
   const identical = response?.candidates.filter((c) => c.match_label === 'identical') ?? []

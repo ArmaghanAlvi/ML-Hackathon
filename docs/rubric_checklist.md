@@ -7,7 +7,7 @@
 | ML model & rigor: clean split | (35) | `parent_asin` split 70/15/15, `docs/data_card.md` | A | TODO |
 | ML model & rigor: no leakage | (35) | Dedupe before split, thresholds on val, test used once | A, B | TODO |
 | Problem & impact: specific problem | 25 | Problem statement + slide | D | TODO |
-| Problem & impact: specific group | (25) | Target user in `docs/decisions.md` | All | TODO |
+| Problem & impact: specific group | (25) | Target user in `docs/decisions.md` | All | DONE (CP1) |
 | Results & evidence: right metric | 20 | Recall@K, precision@3, macro-F1 / PR-AUC in `docs/evaluation.md` | A, B | TODO |
 | Results & evidence: baseline comparison | (20) | Live comparison table (Lens order vs. ResNet vs. zero-shot vs. ours) | B | TODO |
 | Results & evidence: at least 1 visual | (20) | Recall@K bars, confusion matrix (`ml/artifacts/figures/`) | A, B | TODO |
