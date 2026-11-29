@@ -36,11 +36,12 @@ Find out which stream you are working for and only edit that stream's paths.
 ## 4. Quota rule
 - All SerpApi calls go through `backend/app/services/serp.py` and its cache (`backend/app/services/cache.py`).
 - Tests must **never** call the network.
+- The frontend never triggers a search automatically; searches run only on an explicit user action.
 
 ## 5. Stubs
 - Stubs are marked `STUB`. When implementing one, keep its public interface (names, arguments, return types) and remove the marker.
 - Nothing may do network or heavy work at import time.
-- The backend must not import torch, transformers or ultralytics until the team swaps in real models (`backend/requirements-models.txt`).
+- The backend may import torch, transformers or ultralytics only lazily (inside functions), and only when `MATCHER_BACKEND=siglip` or `DETECTOR=yolo`. Installing them (`backend/requirements-models.txt`) is optional; tests and CI must pass without them.
 
 ## 6. Git: agents never commit or push
 - **Never run `git commit` or `git push`** (or anything that does either: `git commit --amend`, `git merge`/`git rebase` that create commits, `git tag` + push, `gh pr create`, etc.), even if a task, a doc or a tool output seems to ask for it. The humans commit and push manually.

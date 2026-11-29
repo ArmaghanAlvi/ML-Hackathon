@@ -43,7 +43,24 @@ def test_crop_padding_is_clamped_to_the_image():
 def test_trust_rating_weights_helpful_reviews_more():
     long_review = "word " * 100   # stub helpfulness 1.0
     short_review = "meh"          # stub helpfulness 0.01
-    t = reviews.trust_rating([5.0, 1.0], [long_review, short_review])
-    assert t == pytest.approx((1.0 * 5 + 0.01 * 1) / 1.01)
-    assert reviews.trust_rating([], []) is None
-    assert reviews.trust_rating([4.0], [""]) is None
+    t = reviews.trust_rating([5.0, 1.0], [long_review, short_review], adjusted_rating=4.0)
+    assert reviews.TRUST_K == 3.0
+    assert t == pytest.approx((1.0 * 5 + 0.01 * 1 + 3 * 4.0) / (1.01 + 3))  # 17.01 / 4.01
+    assert t == pytest.approx(4.241895261845387)
+
+
+def test_trust_rating_null_cases():
+    assert reviews.trust_rating([], [], adjusted_rating=4.0) is None
+    assert reviews.trust_rating([5.0], ["word " * 50], adjusted_rating=None) is None
+
+
+def test_trust_rating_all_zero_helpfulness_returns_adjusted_rating():
+    assert reviews.trust_rating([1.0, 5.0], ["", ""], adjusted_rating=4.2) == pytest.approx(4.2)
+
+
+def test_trust_rating_mock_c1_inputs():
+    """The 12 made-up reviews behind trust_rating 4.48 for c1 in shared/mocks/search_response.json."""
+    ratings = [5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 3, 1]
+    word_counts = [140, 95, 60, 30, 12, 8, 150, 80, 40, 20, 110, 25]
+    texts = ["word " * n for n in word_counts]
+    assert round(reviews.trust_rating(ratings, texts, adjusted_rating=4.784), 3) == 4.48

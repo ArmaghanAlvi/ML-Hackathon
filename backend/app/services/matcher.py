@@ -24,6 +24,7 @@ from ml.inference.matcher import Matcher
 @lru_cache(maxsize=1)
 def get_matcher() -> Matcher:
     """Load the matcher once using THRESHOLDS_PATH from settings."""
+    # TODO(A2): pass backend=get_settings().MATCHER_BACKEND once Matcher.load accepts it.
     return Matcher.load(thresholds_path=get_settings().THRESHOLDS_PATH)
 
 

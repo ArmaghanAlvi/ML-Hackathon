@@ -3,11 +3,13 @@
 Owner: Stream C · Roadmap: Stage 4a (mock), Stage 4 (live pipeline)
 Purpose: POST /api/search (contract C1).
 
-USE_MOCK_RESPONSE=true  -> the canonical mock shared/mocks/search_response.json.
-USE_MOCK_RESPONSE=false -> the live pipeline (backend/app/services/pipeline.py).
+USE_MOCK_RESPONSE=true  -> the canonical mock shared/mocks/search_response.json (any valid request).
+USE_MOCK_RESPONSE=false -> the live pipeline (backend/app/services/pipeline.py); text-only
+                           requests (no image) return 501 until text-only search ships (Stage 4j).
 
 Errors (detail = {"code": ..., "message": ...}) so the frontend can show the right state:
   400 bad_image        image_base64 / image_url could not be read, or the URL is not allowed
+  501 not_implemented  text-only search (no image); ships in Stage 4j
   503 cache_miss       DEMO_CACHED=true and this query was never cached
   503 quota_exhausted  SerpApi is out of searches
   503 no_api_key       SERPAPI_KEY is not set
@@ -44,6 +46,9 @@ def _err(status: int, code: str, e: Exception) -> HTTPException:
 def search(req: SearchRequest) -> SearchResponse:
     if get_settings().USE_MOCK_RESPONSE:
         return load_mock()
+    if req.image_base64 is None and req.image_url is None:
+        raise HTTPException(status_code=501, detail={"code": "not_implemented",
+                                                     "message": "text-only search ships in Stage 4j"})
     try:
         return pipeline.run_search(req)
     except images.OfflineCacheMiss as e:

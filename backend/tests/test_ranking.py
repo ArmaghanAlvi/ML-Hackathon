@@ -1,8 +1,6 @@
-"""C7 ranking tests driven by the ranking test vectors.
+"""C7 ranking tests driven by shared/ranking_test_vectors.json (Stream C's 12 cases, approved Sat 11/28).
 
-- shared/ranking_test_vectors.json: the contract file (skipped while `cases` is empty).
-- backend/tests/data/ranking_test_vectors.proposed.json: Stream C's proposed cases, waiting for
-  team approval. Once approved they are copied into the shared file and this file can be deleted.
+The same vectors drive frontend/src/lib/ranking.test.ts.
 """
 import json
 from pathlib import Path
@@ -13,7 +11,6 @@ from backend.app.services import ranking
 
 ROOT = Path(__file__).resolve().parents[2]
 SHARED = ROOT / "shared" / "ranking_test_vectors.json"
-PROPOSED = Path(__file__).resolve().parent / "data" / "ranking_test_vectors.proposed.json"
 
 TOL = 1e-6
 
@@ -23,7 +20,6 @@ def _cases(path: Path) -> list[dict]:
 
 
 SHARED_CASES = _cases(SHARED)
-PROPOSED_CASES = _cases(PROPOSED)
 
 
 def _check(case: dict) -> None:
@@ -38,15 +34,9 @@ def _check(case: dict) -> None:
     assert out["best_value"] == exp["best_value"]
 
 
-@pytest.mark.skipif(not SHARED_CASES, reason="shared/ranking_test_vectors.json has no cases yet")
+@pytest.mark.skipif(not SHARED_CASES, reason="shared/ranking_test_vectors.json has no cases")
 @pytest.mark.parametrize("case", SHARED_CASES, ids=[c.get("name", str(i)) for i, c in enumerate(SHARED_CASES)])
 def test_ranking_vector(case):
-    _check(case)
-
-
-@pytest.mark.skipif(not PROPOSED_CASES, reason="no proposed vectors file")
-@pytest.mark.parametrize("case", PROPOSED_CASES, ids=[c.get("name", str(i)) for i, c in enumerate(PROPOSED_CASES)])
-def test_proposed_ranking_vector(case):
     _check(case)
 
 

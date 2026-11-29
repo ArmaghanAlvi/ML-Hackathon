@@ -13,6 +13,28 @@ def test_search_rejects_empty_body(client):
     assert client.post("/api/search", json={}).status_code == 422
 
 
+def test_mock_mode_returns_the_mock_for_text_only(client):
+    r = client.post("/api/search", json={"text": "insulated water bottle"})
+    assert r.status_code == 200
+    body = SearchResponse.model_validate(r.json())
+    assert body.mode == "image" and len(body.candidates) == 8
+
+
+def test_live_mode_text_only_is_501(client, monkeypatch):
+    from backend.app.services import pipeline
+
+    monkeypatch.setenv("USE_MOCK_RESPONSE", "false")
+    get_settings.cache_clear()
+
+    def must_not_run(req):
+        raise AssertionError("text-only requests must not reach the image pipeline")
+
+    monkeypatch.setattr(pipeline, "run_search", must_not_run)
+    r = client.post("/api/search", json={"text": "insulated water bottle"})
+    assert r.status_code == 501
+    assert r.json()["detail"] == {"code": "not_implemented", "message": "text-only search ships in Stage 4j"}
+
+
 def test_live_mode_runs_the_pipeline(client, monkeypatch):
     from backend.app.services import images, serp
     from backend.tests.fakes import FakeSerp, fake_download, image_url
