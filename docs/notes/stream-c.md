@@ -26,23 +26,25 @@
 - Only USD prices enter the ranking pool. Other currencies are shown but not ranked.
 - A candidate whose image can't be downloaded gets score 0 / `none` (shown, never ranked).
 - Used/refurbished condition goes in `description` (answers Sid's new-vs-used question without a contract change).
-- Ranking interpretations (ties, null ratings, median) are listed at the top of
-  `backend/tests/data/ranking_test_vectors.proposed.json`.
+- Ranking interpretations (ties, null ratings, median) are listed in `_interpretations` at the top of
+  `shared/ranking_test_vectors.json` (and in `docs/contracts.md` C7).
 
-## Needs team approval (bring to the Saturday 6 PM call)
-1. **Ranking test vectors.** 12 cases in `backend/tests/data/ranking_test_vectors.proposed.json`. Once the team
-   approves (incl. Shrihan, who must match them in `ranking.ts`), copy `cases` into `shared/ranking_test_vectors.json`.
-2. **Error codes for D** (add to `docs/contracts.md` C1): `400 bad_image`, `503 cache_miss`, `503 quota_exhausted`,
-   `503 no_api_key`, `502 upstream_error`; body `{"detail": {"code", "message"}}`. Shrihan can build error states on these.
-3. **decisions.md (CP1):** detector = fallback (`DETECTOR=none`) unless the YOLO spike looks good; crop padding 5%;
-   ranking m = pool median review count (min 1), C = pool mean, w = 0.5.
-4. **Price-outlier rule** (suggestion 4): not implemented, since it changes the C7 spec. Decide before both sides code it.
-5. **Shrihan's new fields** (`suggestions`, `reviews_scanned`) need a `schemas.py` change; not done.
+## Decided at CP1 (Sat 11/28)
+1. **Ranking test vectors** approved and moved to `shared/ranking_test_vectors.json` (12 cases; D matches them in `ranking.ts`).
+2. **Error codes** added to `docs/contracts.md` C1: `400 bad_image`, `501 not_implemented`, `502 upstream_error`,
+   `503 cache_miss` / `quota_exhausted` / `no_api_key`; body `{"detail": {"code", "message"}}`.
+3. **Detection:** the app always shows an automatic, adjustable box; the detector is picked by the Stage 1b test; 5% crop padding.
+4. **Price-outlier rule** deferred to CP2.
+5. **`condition` and `reviews_scanned`** added to C1 (suggestions are computed in the browser, so no field for them).
 
 ## Not done yet (later Stream C work)
 - Stage 1a/1b runs: need your SerpApi key and photos (see "How to run" below). Put the numbers in decisions.md.
-- 7e reviews: `reviews.trust_rating` works (helpfulness-weighted mean) but review fetching isn't wired in.
-  Waiting on B's formula; likely uses SerpApi's `google_product` engine for the top 2–3 products only.
+- 7e reviews: `reviews.trust_rating` implements the locked formula (k = 3) but review fetching isn't wired in.
+  Likely uses SerpApi's `google_product` engine for the top 2–3 products only.
+- C12: parse `condition` (new / used / refurbished) from SerpApi results (Mon 11/30). Until then it stays null.
+- C13: text-only search (Thu 12/3). Until then a text-only request in live mode returns `501 not_implemented`.
+- Pass `MATCHER_BACKEND` to `Matcher.load` once Stream A adds the `backend` parameter (A2); see `TODO(A2)` in
+  `backend/app/services/matcher.py`.
 - 4h hosting: `make serve` already serves the built frontend; tunnel: `cloudflared tunnel --url http://localhost:8000`.
   HF Space backup still to do.
 - Swap in real models (Wed 12/2): nothing to change here; A edits `ml/inference/matcher.py`, B edits `ml/inference/reviews.py`.
