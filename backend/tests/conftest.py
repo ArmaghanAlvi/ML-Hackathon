@@ -12,14 +12,19 @@ VECTORS_PATH = REPO_ROOT / "shared" / "ranking_test_vectors.json"
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(monkeypatch, tmp_path):
-    """Default (mock) settings regardless of a developer's .env; cache writes go to tmp."""
+    """Default (mock, histogram matcher) settings regardless of a developer's .env; cache writes go
+    to tmp. The settings and matcher caches are cleared around every test so order never matters."""
     from backend.app.config import get_settings
+    from backend.app.services.matcher import get_matcher
 
     monkeypatch.setenv("USE_MOCK_RESPONSE", "true")
     monkeypatch.setenv("CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("MATCHER_BACKEND", "histogram")  # a .env with siglip must not make tests need torch
     get_settings.cache_clear()
+    get_matcher.cache_clear()
     yield
     get_settings.cache_clear()
+    get_matcher.cache_clear()
 
 
 @pytest.fixture(autouse=True)
