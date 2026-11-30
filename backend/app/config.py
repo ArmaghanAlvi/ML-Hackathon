@@ -6,6 +6,7 @@ Purpose: settings loaded from environment / .env (keys mirror .env.example).
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,7 +21,7 @@ class Settings(BaseSettings):
     THRESHOLDS_PATH: str = "ml/artifacts/thresholds.json"
     CORS_ORIGINS: str = "http://localhost:5173"  # comma-separated
     HF_MATCHER_REPO: str = ""
-    MATCHER_BACKEND: str = "histogram"   # histogram | siglip; siglip needs requirements-models.txt and Stream A's A2
+    MATCHER_BACKEND: Literal["histogram", "siglip"] = "histogram"   # histogram | siglip; siglip needs requirements-models.txt and Stream A's A2
 
     # SerpApi (Stage 4b)
     SERPAPI_TIMEOUT_S: float = 30.0      # Lens can take several seconds

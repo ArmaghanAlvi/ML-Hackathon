@@ -28,6 +28,7 @@
 - Used/refurbished condition goes in `description` (answers Sid's new-vs-used question without a contract change).
 - Ranking interpretations (ties, null ratings, median) are listed in `_interpretations` at the top of
   `shared/ranking_test_vectors.json` (and in `docs/contracts.md` C7).
+- Matcher backend comes from settings (`MATCHER_BACKEND`), passed explicitly to `Matcher.load` because pydantic-settings doesn't export `.env` to `os.environ`.
 
 ## Decided at CP1 (Sat 11/28)
 1. **Ranking test vectors** approved and moved to `shared/ranking_test_vectors.json` (12 cases; D matches them in `ranking.ts`).
@@ -43,8 +44,6 @@
   Likely uses SerpApi's `google_product` engine for the top 2–3 products only.
 - C12: parse `condition` (new / used / refurbished) from SerpApi results (Mon 11/30). Until then it stays null.
 - C13: text-only search (Thu 12/3). Until then a text-only request in live mode returns `501 not_implemented`.
-- Pass `MATCHER_BACKEND` to `Matcher.load` once Stream A adds the `backend` parameter (A2); see `TODO(A2)` in
-  `backend/app/services/matcher.py`.
 - 4h hosting: `make serve` already serves the built frontend; tunnel: `cloudflared tunnel --url http://localhost:8000`.
   HF Space backup still to do.
 - Swap in real models (Wed 12/2): nothing to change here; A edits `ml/inference/matcher.py`, B edits `ml/inference/reviews.py`.

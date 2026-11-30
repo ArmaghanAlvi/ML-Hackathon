@@ -122,7 +122,7 @@ Errors: every error body is `{"detail": {"code": str, "message": str}}`, except 
 class Matcher:
     @classmethod
     def load(cls, weights_dir: str | None = None, thresholds_path: str | None = None,
-             backend: str | None = None) -> "Matcher": ...  # `backend` added by Stream A in A2
+             backend: str | None = None) -> "Matcher": ...
     def score(self, query: "PIL.Image.Image", candidates: list["PIL.Image.Image"]) -> list[float]: ...  # each in [0,1]
     def label(self, scores: list[float]) -> list[str]: ...  # "identical" | "similar" | "none"
     def heatmap(self, query, candidate) -> "np.ndarray": ...  # stretch
@@ -131,7 +131,7 @@ class Matcher:
 Labeling rule: `score >= identical` → `"identical"`, else `score >= similar` → `"similar"`, else `"none"`, using the thresholds in C5.
 
 - **Day-one stub:** zero-shot SigLIP 2; cosine similarity s mapped to [0, 1] by (s + 1) / 2; placeholder cutoffs, never tuned on demo objects or real-photo test images.
-- **Selection:** `MATCHER_BACKEND=histogram|siglip` (default `histogram`, the colour-histogram placeholder for laptops and CI). The optional `backend: str | None = None` parameter of `Matcher.load` (added by Stream A in A2) falls back to the `MATCHER_BACKEND` env var.
+- **Selection:** `MATCHER_BACKEND=histogram|siglip` (default `histogram`, the colour-histogram placeholder for laptops and CI). The optional `backend: str | None = None` parameter of `Matcher.load` falls back to the `MATCHER_BACKEND` env var.
 
 ---
 
