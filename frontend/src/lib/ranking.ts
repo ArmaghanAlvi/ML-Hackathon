@@ -5,6 +5,8 @@
 // Callers provide the identical|similar candidates. Prices <= 0 are excluded; rating-based
 // calculations also require a rating.
 
+export const RANKING_STUB = true // set to false when implemented (Stream D, Stage 5e)
+
 export interface RankInput {
   id: string
   price: number

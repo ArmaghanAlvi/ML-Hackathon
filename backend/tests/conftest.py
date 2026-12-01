@@ -12,14 +12,32 @@ VECTORS_PATH = REPO_ROOT / "shared" / "ranking_test_vectors.json"
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(monkeypatch, tmp_path):
-    """Default (mock) settings regardless of a developer's .env; cache writes go to tmp."""
+    """Default (mock, histogram matcher) settings regardless of a developer's .env; cache writes go
+    to tmp. The settings and matcher caches are cleared around every test so order never matters."""
     from backend.app.config import get_settings
+    from backend.app.services.matcher import get_matcher
 
     monkeypatch.setenv("USE_MOCK_RESPONSE", "true")
     monkeypatch.setenv("CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("MATCHER_BACKEND", "histogram")  # a .env with siglip must not make tests need torch
     get_settings.cache_clear()
+    get_matcher.cache_clear()
     yield
     get_settings.cache_clear()
+    get_matcher.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch):
+    """Any test that reaches SerpApi or an image download without patching it fails loudly."""
+    from backend.app.services import images, serp
+
+    def _blocked(*args, **kwargs):
+        raise AssertionError("tests must never call the network")
+
+    monkeypatch.setattr(serp, "_http_get", _blocked)
+    monkeypatch.setattr(serp, "_http_upload", _blocked)
+    monkeypatch.setattr(images, "_download", _blocked)
 
 
 @pytest.fixture

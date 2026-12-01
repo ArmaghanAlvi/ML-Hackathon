@@ -1,8 +1,7 @@
 import type { Candidate, SearchResponse } from '../types/api'
 
-export interface DevCandidate extends Candidate {
-  reviews_scanned?: number
-}
+// reviews_scanned is part of Candidate (contract C1) since CP1.
+export type DevCandidate = Candidate
 
 export interface Suggestion {
   keyword: string

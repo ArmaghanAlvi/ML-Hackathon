@@ -16,7 +16,7 @@ interface VectorCase {
   expected: RankOutput
 }
 
-const cases = (vectors as { cases: VectorCase[] }).cases
+const cases = (vectors as unknown as { cases: VectorCase[] }).cases
 const TOLERANCE = 1e-6
 
 describe('C7 ranking test vectors', () => {

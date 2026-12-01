@@ -14,9 +14,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        // TBD in docs/decisions.md (project name)
-        name: 'Product Compare (working title)',
-        short_name: 'Product Compare',
+        name: 'SnapShop',
+        short_name: 'SnapShop',
         description: 'Photo in, ranked product matches out.',
         theme_color: '#0f172a',
         background_color: '#0f172a',
