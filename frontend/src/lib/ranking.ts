@@ -1,9 +1,9 @@
 // Contract C7 ranking (see docs/contracts.md): client-side mirror of backend/app/services/ranking.py,
 // used by the ValueScatter weight slider. Must pass shared/ranking_test_vectors.json.
 // Owner: Stream D · Roadmap: Stage 5e
-// STUB: not implemented yet.
 //
-// Pool: candidates with match_label identical|similar, non-null price, (rating lists) non-null rating.
+// Callers provide the identical|similar candidates. Prices <= 0 are excluded; rating-based
+// calculations also require a rating.
 
 export interface RankInput {
   id: string
@@ -20,17 +20,56 @@ export interface RankOutput {
   best_value: string[]
 }
 
-/** adj = (v/(v+m))·R + (m/(v+m))·C; v = review_count (null → 0), C = pool mean rating, m = pool median review count (min 1). */
+function pricePool(candidates: RankInput[]): RankInput[] {
+  return candidates.filter((candidate) => candidate.price > 0)
+}
+
+function ratedPool(candidates: RankInput[]): RankInput[] {
+  return pricePool(candidates).filter((candidate) => candidate.rating != null)
+}
+
+function reviewCount(candidate: RankInput): number {
+  return candidate.review_count ?? 0
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  if (sorted.length % 2 === 1) return sorted[middle]
+  return (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+/** adj = (v/(v+m))·R + (m/(v+m))·C, using only priced, rated candidates. */
 export function bayesianAverage(candidates: RankInput[]): Record<string, number> {
-  void candidates
-  throw new Error('STUB: TODO Stage 5e (bayesianAverage)')
+  const pool = ratedPool(candidates)
+  if (pool.length === 0) return {}
+
+  const meanRating = pool.reduce((sum, candidate) => sum + candidate.rating!, 0) / pool.length
+  const priorCount = Math.max(1, median(pool.map(reviewCount)))
+
+  return Object.fromEntries(
+    pool.map((candidate) => {
+      const count = reviewCount(candidate)
+      const adjusted = (count / (count + priorCount)) * candidate.rating! +
+        (priorCount / (count + priorCount)) * meanRating
+      return [candidate.id, adjusted]
+    }),
+  )
 }
 
 /** Ids not dominated: A dominates B if price_A <= price_B and adj_A >= adj_B, at least one strict. */
 export function paretoFrontier(candidates: RankInput[], adjusted: Record<string, number>): string[] {
-  void candidates
-  void adjusted
-  throw new Error('STUB: TODO Stage 5e (paretoFrontier)')
+  const pool = ratedPool(candidates).filter((candidate) => adjusted[candidate.id] != null)
+  return pool
+    .filter((candidate) =>
+      !pool.some((other) =>
+        other.id !== candidate.id &&
+        other.price <= candidate.price &&
+        adjusted[other.id] >= adjusted[candidate.id] &&
+        (other.price < candidate.price || adjusted[other.id] > adjusted[candidate.id]),
+      ),
+    )
+    .map((candidate) => candidate.id)
 }
 
 /** w·norm(adj) + (1−w)·(1 − norm(log(price))); norm = min-max over pool, 0.5 if all equal. */
@@ -39,16 +78,57 @@ export function weightedValue(
   adjusted: Record<string, number>,
   weight = 0.5,
 ): Record<string, number> {
-  void candidates
-  void adjusted
-  void weight
-  throw new Error('STUB: TODO Stage 5e (weightedValue)')
+  const pool = ratedPool(candidates).filter((candidate) => adjusted[candidate.id] != null)
+  if (pool.length === 0) return {}
+
+  const ratings = pool.map((candidate) => adjusted[candidate.id])
+  const logPrices = pool.map((candidate) => Math.log(candidate.price))
+  const minRating = Math.min(...ratings)
+  const maxRating = Math.max(...ratings)
+  const minLogPrice = Math.min(...logPrices)
+  const maxLogPrice = Math.max(...logPrices)
+  const normalize = (value: number, min: number, max: number) =>
+    min === max ? 0.5 : (value - min) / (max - min)
+
+  return Object.fromEntries(
+    pool.map((candidate, index) => {
+      const ratingNorm = normalize(ratings[index], minRating, maxRating)
+      const priceNorm = normalize(logPrices[index], minLogPrice, maxLogPrice)
+      return [candidate.id, weight * ratingNorm + (1 - weight) * (1 - priceNorm)]
+    }),
+  )
 }
 
 /** top_cheapest: 3 lowest prices; top_rated: 3 highest adj (ties → higher v); best_value: 3 highest weightedValue. */
 export function topKLists(candidates: RankInput[], weight = 0.5, k = 3): RankOutput {
-  void candidates
-  void weight
-  void k
-  throw new Error('STUB: TODO Stage 5e (topKLists)')
+  const cheapest = pricePool(candidates)
+    .slice()
+    .sort((a, b) => a.price - b.price)
+    .slice(0, k)
+    .map((candidate) => candidate.id)
+  const adjusted = bayesianAverage(candidates)
+  const rated = ratedPool(candidates).filter((candidate) => adjusted[candidate.id] != null)
+  const topRated = rated
+    .slice()
+    .sort((a, b) =>
+      adjusted[b.id] - adjusted[a.id] ||
+      reviewCount(b) - reviewCount(a),
+    )
+    .slice(0, k)
+    .map((candidate) => candidate.id)
+  const frontier = paretoFrontier(rated, adjusted)
+  const values = weightedValue(rated, adjusted, weight)
+  const bestValue = rated
+    .slice()
+    .sort((a, b) => values[b.id] - values[a.id])
+    .slice(0, k)
+    .map((candidate) => candidate.id)
+
+  return {
+    adjusted_rating: adjusted,
+    top_cheapest: cheapest,
+    top_rated: topRated,
+    frontier,
+    best_value: bestValue,
+  }
 }
