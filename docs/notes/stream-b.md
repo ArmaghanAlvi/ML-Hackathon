@@ -19,6 +19,21 @@
 - **Stack set:** 10% of training products that DistilBERT never saw. Combining its score with length has to be learned there, because on reviews it trained on its scores look better than they really are.
 - **What the intervals say:** we redraw the products 1,000 times and look at how much the difference between two models moves. If the whole range is above 0, the better model isn't just lucky.
 - **Serving reviews (`ml/inference/reviews.py`):** length model by default, DistilBERT with `REVIEWS_BACKEND=distilbert`, and the old length stub if the config file is broken. `active_tier()` says which one is running.
+- **Real-photo evaluation (`eval_live.py`):** every method ranks the same labeled Lens results for the same photos. Calibration photos set the cutoffs, and test photos are scored only after the model is frozen.
+- **Guard rails:** the script stops if labels, boxes or images are missing, or if the cutoffs were tuned for another matcher. `--check` runs only these checks. A real test run always adds a line to the Log below, before it shows any result.
+
+### Setting up `.venv-models`
+The evaluation needs torch, which stays out of `.venv`. From the repo root:
+```bash
+python3 -m venv .venv-models
+```
+```bash
+.venv-models/bin/pip install torch torchvision "transformers>=5" scikit-learn pandas pyarrow joblib matplotlib pydantic-settings pytest
+```
+The first run downloads SigLIP 2 (1.5 GB) and ResNet-50 (0.1 GB). If that fails with `CERTIFICATE_VERIFY_FAILED` on a Mac, run this in the same terminal and try again:
+```bash
+export SSL_CERT_FILE=/etc/ssl/cert.pem
+```
 
 ## Key decisions
 - Real-photo split by `object_id`; demo objects always in test; primary metric NDCG@3; paired bootstrap over objects (pre-registered in `docs/decisions.md`).
@@ -60,3 +75,4 @@ Dated entries: decisions, data findings, and **every test-set run** (date, model
   Test is opened once, in B15, after this choice is made.
 - 2026-12-03 17:01 EST: Ship decision on val (TICKET-B15): distilbert ships. Its PR-AUC beats length_lr by 0.0185 (95% interval +0.0060 to +0.0334). distilbert_len scored slightly higher but tied with it (−0.0050 to +0.0099), so the simpler model wins. tfidf_lr didn't beat length (−0.0135 to +0.0111). Test not yet opened.
 - 2026-12-03 17:19 EST: Review test set opened once (TICKET-B15). Models frozen at d306a93 (file hashes in reviews_selection.json); shipped distilbert, as decided on val. Test PR-AUC: distilbert 0.314 [0.284, 0.342], distilbert_len 0.319 [0.289, 0.348], tfidf_lr 0.305 [0.274, 0.335], length_lr 0.291 [0.263, 0.320]; random 0.062. Nothing was changed afterwards.
+- 2026-12-03 18:16 EST: Dry run of `eval_live.py` on synthetic data (TICKET-B16). **It is not a test run:** no real photos exist yet. It only checks that the code works and says nothing about real accuracy. Until Stream A's matcher is trained, `matcher` gives the same scores as zero-shot SigLIP 2, and the script warns about it.

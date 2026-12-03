@@ -54,6 +54,18 @@ def test_truth_covers_every_candidate(out):
     assert sum(not r["local_image_path"] for r in candidates) == 7  # some candidates have no image
 
 
+def test_for_eval_fills_in_the_labels(out, tmp_path):
+    assert synthetic.main(["--out", str(tmp_path), "--objects", "7", "--photos-per-object", "1", "--for-eval"]) == 0
+    truth = {(r["photo_id"], r["candidate_pos"]): r["true_label"] for r in read_csv(tmp_path / "synthetic_truth.csv")[1]}
+    with_image = [r for r in read_csv(tmp_path / "labeling" / "candidates.csv")[1] if r["local_image_path"]]
+    fields, labels = read_csv(tmp_path / "labeling" / "labels.csv")
+    assert fields == read_csv(ROOT / "labeling" / "labels.csv")[0]
+    assert {(r["photo_id"], r["candidate_pos"]): r["label"] for r in labels} == {
+        key: truth[key] for key in ((r["photo_id"], r["candidate_pos"]) for r in with_image)}
+    assert {r["labeler"] for r in labels} == {"synthetic"}
+    assert read_csv(out / "labeling" / "labels.csv")[1] == []  # without the flag, nothing is labeled
+
+
 @pytest.mark.parametrize("target", [ROOT, ROOT / "labeling"])
 def test_refuses_the_real_folder(target, capsys):
     before = sorted(os.listdir(ROOT / "labeling"))

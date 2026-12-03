@@ -68,6 +68,7 @@ Prepared photos: upright, long side at most 2048 px, no metadata. `photo_id` = `
 
 ## `synthetic_truth.csv` (synthetic workspaces only)
 `photo_id, candidate_pos, true_label`: the right answers for a practice workspace made by `synthetic.py`. Never used for results.
+- With `--for-eval`, `synthetic.py` also fills the workspace's `labels.csv` with these answers (labeler `synthetic`), to test `eval_live.py`.
 
 ## `labeling/lens_cache/<photo_id>.json`
 Raw SerpApi Lens response (contract C4 format). Committed.

@@ -10,6 +10,9 @@ Each object is a shape with a brand name on it. A candidate is identical (same s
 (same shape, other brand) or none (other shape). The true labels go to <out>/synthetic_truth.csv, which the labeling
 tool never reads. In every other photo, the last candidate has no image.
 
+`--for-eval` is for testing eval_live.py: it also fills labels.csv with the true labels, and only identical candidates get
+the color of the photo, so that even a color histogram can rank them. Those results say nothing about real accuracy.
+
 Run: python labeling/synthetic.py --out /tmp/snapshop_demo
 """
 from __future__ import annotations
@@ -61,13 +64,14 @@ def draw_product(img: Image.Image, product: str, brand: str, color: str, cx: int
     d.text((cx, cy + r // 5), brand, fill="white", anchor="mm", font=ImageFont.load_default(size=max(10, r // 3)))
 
 
-def make_candidate(rng: random.Random, label: str, product: str, brand: str) -> tuple[str, bytes]:
-    """(title, image bytes)."""
+def make_candidate(rng: random.Random, label: str, product: str, brand: str, photo_color: str | None) -> tuple[str, bytes]:
+    """(title, image bytes). With a `photo_color`, identical candidates have that color and the others don't."""
     if label != "identical":
         brand = rng.choice([b for b in BRANDS if b != brand])
     if label == "none":
         product = rng.choice([p for p in SHAPES if p != product])
-    color = rng.choice(list(COLORS))
+    colors = [c for c in COLORS if photo_color is None or (c == photo_color) == (label == "identical")]
+    color = rng.choice(colors)
     img = Image.new("RGB", (320, 320), "white")
     draw_product(img, product, brand, color, 160 + rng.randint(-25, 25), 160 + rng.randint(-25, 25), rng.randint(80, 125))
     buf = io.BytesIO()
@@ -75,7 +79,7 @@ def make_candidate(rng: random.Random, label: str, product: str, brand: str) -> 
     return f"{brand.title()} {product}, {color}", buf.getvalue()
 
 
-def build(out: Path, n_objects: int, photos_per_object: int, n_candidates: int, seed: int) -> None:
+def build(out: Path, n_objects: int, photos_per_object: int, n_candidates: int, seed: int, for_eval: bool = False) -> None:
     labeling = out / "labeling"
     real = (ROOT / "labeling").resolve()
     if labeling.resolve() == real or real in labeling.resolve().parents:
@@ -102,12 +106,12 @@ def build(out: Path, n_objects: int, photos_per_object: int, n_candidates: int, 
     for i in range(n_objects):
         product, brand = list(SHAPES)[i % len(SHAPES)], BRANDS[i % len(BRANDS)]
         object_id = f"{brand.lower()}_{product}_{i + 1:02d}"
-        objects[object_id] = (product, brand)
         shots.append({"object_id": object_id, "description": f"{brand.title()} {product}",
                       "category": CATEGORIES[i % len(CATEGORIES)], "is_demo_object": str(i < DEMO_OBJECTS).lower(),
                       "conditions": ";".join(CONDITIONS[:photos_per_object]), "owner": "B", "status": "done"})
         (queries / "raw" / object_id).mkdir(parents=True)
         color = rng.choice(list(COLORS))
+        objects[object_id] = (product, brand, color)
         names = sorted(f"{condition}_1.png" for condition in CONDITIONS[:photos_per_object])
         for n, name in enumerate(names, start=1):  # prepare_queries numbers the photos in this order
             img = Image.new("RGB", (1200, 900), rng.choice(("#d8cfc0", "#9fb0b8", "#6b6258")))
@@ -123,11 +127,11 @@ def build(out: Path, n_objects: int, photos_per_object: int, n_candidates: int, 
     downloads: dict[str, bytes] = {}
     truth = []
     for k, photo_id in enumerate(sorted(boxes)):
-        product, brand = objects[photo_id.rsplit("_", 1)[0]]
+        product, brand, color = objects[photo_id.rsplit("_", 1)[0]]
         matches = []
         for pos in range(n_candidates):
             label = rng.choices(("identical", "similar", "none"), weights=(3, 4, 5))[0]
-            title, png = make_candidate(rng, label, product, brand)
+            title, png = make_candidate(rng, label, product, brand, color if for_eval else None)
             url = f"https://synthetic.example/{photo_id}/{pos}.png"
             if not (k % 2 and pos == n_candidates - 1):
                 downloads[url] = png
@@ -160,6 +164,13 @@ def build(out: Path, n_objects: int, photos_per_object: int, n_candidates: int, 
         finally:
             get_settings.cache_clear()
     write_csv(out / "synthetic_truth.csv", ["photo_id", "candidate_pos", "true_label"], truth)
+    if for_eval:
+        true_label = {(t["photo_id"], str(t["candidate_pos"])): t["true_label"] for t in truth}
+        write_csv(labeling / "labels.csv", read_csv(labeling / "labels.csv")[0], [{
+            "photo_id": r["photo_id"], "candidate_pos": r["candidate_pos"], "candidate_link": r["link"],
+            "candidate_image": r["local_image_path"], "label": true_label[r["photo_id"], r["candidate_pos"]],
+            "labeler": "synthetic",
+        } for r in read_csv(labeling / "candidates.csv")[1] if r["local_image_path"]])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -169,9 +180,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--photos-per-object", type=int, default=2, help="(default: %(default)s)")
     parser.add_argument("--candidates", type=int, default=20, help="Per photo (default: %(default)s)")
     parser.add_argument("--seed", type=int, default=0, help="(default: %(default)s)")
+    parser.add_argument("--for-eval", action="store_true", help="Fill in labels.csv and make colors informative")
     args = parser.parse_args(argv)
     try:
-        build(Path(args.out), args.objects, args.photos_per_object, args.candidates, args.seed)
+        build(Path(args.out), args.objects, args.photos_per_object, args.candidates, args.seed, args.for_eval)
     except SyntheticError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
