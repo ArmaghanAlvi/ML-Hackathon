@@ -16,8 +16,8 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Install backend requirements
         run: pip install -r backend/requirements.txt
-      - name: Install test-only ML deps (B's scan tests)
-        run: pip install pyarrow
+      - name: Install test-only ML deps (Stream B tests)
+        run: pip install pyarrow pandas scikit-learn joblib
       - name: Run pytest (backend + ml stub tests)
         run: pytest
 

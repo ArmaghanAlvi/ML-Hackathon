@@ -1,0 +1,168 @@
+{
+  "config": {
+    "scan_dir": "ml/data/reviews/scan",
+    "out_dir": "ml/data/reviews",
+    "categories": [
+      "Home_and_Kitchen",
+      "Cell_Phones_and_Accessories",
+      "Sports_and_Outdoors",
+      "Office_Products"
+    ],
+    "start": "2015-01",
+    "end": "2021-12",
+    "min_helpful": 3,
+    "train_per_category": 15000,
+    "train_pos_frac": 0.25,
+    "eval_per_category": 4000,
+    "seed": 0,
+    "metrics_out": "ml/artifacts/metrics/reviews_split.json"
+  },
+  "p_cat": {
+    "Home_and_Kitchen": 0.07269915963247855,
+    "Cell_Phones_and_Accessories": 0.038343234931570054,
+    "Sports_and_Outdoors": 0.07721596486968638,
+    "Office_Products": 0.05906092443621592
+  },
+  "drops": {
+    "Home_and_Kitchen": {
+      "rows_in": 200000,
+      "missing_parent_asin": 0,
+      "empty_text": 494,
+      "outside_window": 58430,
+      "ambiguous_votes": 24860,
+      "duplicate_text_positives": 443,
+      "duplicate_text_negatives": 7112,
+      "duplicate_text": 7555,
+      "rows_kept": 108661
+    },
+    "Cell_Phones_and_Accessories": {
+      "rows_in": 200000,
+      "missing_parent_asin": 0,
+      "empty_text": 302,
+      "outside_window": 53690,
+      "ambiguous_votes": 27364,
+      "duplicate_text_positives": 775,
+      "duplicate_text_negatives": 9400,
+      "duplicate_text": 10175,
+      "rows_kept": 108469
+    },
+    "Sports_and_Outdoors": {
+      "rows_in": 200000,
+      "missing_parent_asin": 0,
+      "empty_text": 230,
+      "outside_window": 55371,
+      "ambiguous_votes": 25250,
+      "duplicate_text_positives": 429,
+      "duplicate_text_negatives": 8170,
+      "duplicate_text": 8599,
+      "rows_kept": 110550
+    },
+    "Office_Products": {
+      "rows_in": 200000,
+      "missing_parent_asin": 0,
+      "empty_text": 224,
+      "outside_window": 58771,
+      "ambiguous_votes": 25081,
+      "duplicate_text_positives": 436,
+      "duplicate_text_negatives": 9235,
+      "duplicate_text": 9671,
+      "rows_kept": 106253
+    }
+  },
+  "splits": {
+    "train": {
+      "Home_and_Kitchen": {
+        "rows": 15000,
+        "positives": 3750,
+        "prevalence": 0.25
+      },
+      "Cell_Phones_and_Accessories": {
+        "rows": 15000,
+        "positives": 3750,
+        "prevalence": 0.25
+      },
+      "Sports_and_Outdoors": {
+        "rows": 15000,
+        "positives": 3750,
+        "prevalence": 0.25
+      },
+      "Office_Products": {
+        "rows": 15000,
+        "positives": 3750,
+        "prevalence": 0.25
+      },
+      "pooled": {
+        "rows": 60000,
+        "positives": 15000,
+        "prevalence": 0.25
+      }
+    },
+    "val": {
+      "Home_and_Kitchen": {
+        "rows": 4000,
+        "positives": 291,
+        "prevalence": 0.07275
+      },
+      "Cell_Phones_and_Accessories": {
+        "rows": 4000,
+        "positives": 153,
+        "prevalence": 0.03825
+      },
+      "Sports_and_Outdoors": {
+        "rows": 4000,
+        "positives": 309,
+        "prevalence": 0.07725
+      },
+      "Office_Products": {
+        "rows": 4000,
+        "positives": 236,
+        "prevalence": 0.059
+      },
+      "pooled": {
+        "rows": 16000,
+        "positives": 989,
+        "prevalence": 0.0618125
+      }
+    },
+    "test": {
+      "Home_and_Kitchen": {
+        "rows": 4000,
+        "positives": 291,
+        "prevalence": 0.07275
+      },
+      "Cell_Phones_and_Accessories": {
+        "rows": 4000,
+        "positives": 153,
+        "prevalence": 0.03825
+      },
+      "Sports_and_Outdoors": {
+        "rows": 4000,
+        "positives": 309,
+        "prevalence": 0.07725
+      },
+      "Office_Products": {
+        "rows": 4000,
+        "positives": 236,
+        "prevalence": 0.059
+      },
+      "pooled": {
+        "rows": 16000,
+        "positives": 989,
+        "prevalence": 0.0618125
+      }
+    }
+  },
+  "shortfalls": [],
+  "parent_asin_overlap": 0,
+  "parent_asin_overlap_by_pair": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  },
+  "text_overlap": 0,
+  "text_overlap_by_pair": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  }
+}

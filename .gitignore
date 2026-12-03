@@ -45,6 +45,8 @@ backend/scripts/spike_results*.json
 *.npz
 *.onnx
 *.mp4
+# Stream B/A local model weights (pushed to HF Hub, never committed)
+ml/artifacts/models/
 
 # --- Notebooks ---
 .ipynb_checkpoints/
