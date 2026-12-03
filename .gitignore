@@ -28,6 +28,8 @@ ml/data/**
 labeling/lens_cache/images/
 # Stream B: raw photos before EXIF/GPS stripping (never committed)
 labeling/queries/raw/
+# Stream B: prepared photos (the repo is public; shared as a zip, never committed)
+labeling/queries/images/
 
 # --- Backend response cache (raw SerpApi JSON) ---
 backend/app/cache/*.json

@@ -6,6 +6,9 @@
 - **Thin sample:** every 20th row's numbers (no text) go in `_thin.parquet`, for cheap plots and the length-baseline preview.
 - **Reservoir sample:** up to 100k reviews from each group (≥2 votes, 0 votes). Item *i* replaces a random slot with probability cap/(i+1), so every review has the same chance of being kept, without knowing the file length. The groups are capped separately, so Stage 4a rebuilds the natural ratio from the monthly counts.
 - **Survives interruptions:** outputs are rewritten safely every few million rows with `completed: false`; a crash leaves usable partial results.
+- **Photo prep (`prepare_queries.py`):** turns each phone photo upright, shrinks it to 2048 px and rebuilds it from its pixels alone, so location and other metadata can't survive. Then it checks the saved file.
+- **Split lock (`make_split.py`):** puts each object (with all its photos) in calibration or test once, with a fixed seed. After that it can only add new objects to test.
+- **Lens candidates (`collect_candidates.py`):** sends the app's own crop of each photo to Google Lens once, saves the raw answer, and keeps the top 20 results with local copies of their images. It can stop and resume without paying for a search twice.
 
 ## Key decisions
 - Real-photo split by `object_id`; demo objects always in test; primary metric NDCG@3; paired bootstrap over objects (pre-registered in `docs/decisions.md`).
