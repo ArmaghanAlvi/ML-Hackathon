@@ -9,6 +9,12 @@
 - **Photo prep (`prepare_queries.py`):** turns each phone photo upright, shrinks it to 2048 px and rebuilds it from its pixels alone, so location and other metadata can't survive. Then it checks the saved file.
 - **Split lock (`make_split.py`):** puts each object (with all its photos) in calibration or test once, with a fixed seed. After that it can only add new objects to test.
 - **Lens candidates (`collect_candidates.py`):** sends the app's own crop of each photo to Google Lens once, saves the raw answer, and keeps the top 20 results with local copies of their images. It can stop and resume without paying for a search twice.
+- **Blind labeling (`label_tool.py`):** shows one photo and one candidate, without the Lens position, price, rating or split. Photos are shuffled, and so are the candidates within each photo, so Google's ranking can't influence a label.
+- **Nothing gets lost:** every click adds one line to the labeler's own file. Undo adds a line too, so the full history stays and people never edit the same file.
+- **Who labels what (`assignments.py`):** everyone practices on the same 10 items, then labels their own photos. B and D also label 100 items of each other's, shown as "More items" so nobody tries harder on them.
+- **Agreement (`agreement.py kappa`):** Cohen's kappa says how much B and D agree beyond chance. The weighted version counts identical vs. similar as a smaller miss than identical vs. none. It only uses labels from before any discussion.
+- **Final labels (`agreement.py build`):** the owner's label, or the discussed one where B and D disagreed. It refuses to write `labels.csv` while anything is open.
+- **Practice data (`synthetic.py`):** makes a fake workspace by running the real scripts with a fake Lens, so the whole flow can be tried without photos or searches.
 
 ## Key decisions
 - Real-photo split by `object_id`; demo objects always in test; primary metric NDCG@3; paired bootstrap over objects (pre-registered in `docs/decisions.md`).

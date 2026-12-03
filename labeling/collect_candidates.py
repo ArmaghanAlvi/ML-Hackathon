@@ -80,8 +80,11 @@ def image_file(labeling: Path, row: dict) -> Path:
 
 
 def _download(labeling: Path, row: dict) -> None:
-    """Full-size image, else the thumbnail. Sets local_image_path and image_kind (both empty if neither works)."""
-    row["local_image_path"] = row["image_kind"] = ""
+    """Full-size image, else the thumbnail. Sets local_image_path and image_kind.
+
+    If neither works the row doesn't change: new rows stay empty, and a retry on a fresh clone can't erase an image that
+    others have (candidates.csv is shared, the images aren't in git).
+    """
     for kind in ("image", "thumbnail"):
         url = row[f"{kind}_url"]
         if not url:
@@ -227,7 +230,7 @@ def retry_images(labeling: Path, photo_ids: set[str], dry_run: bool) -> int:
         return 0
     download_images(labeling, todo)
     write_csv(path, fields, rows)
-    print(f"downloaded {sum(bool(r['local_image_path']) for r in todo)} of {len(todo)} missing images")
+    print(f"downloaded {sum(image_file(labeling, r).is_file() for r in todo)} of {len(todo)} missing images")
     return 0
 
 

@@ -17,7 +17,7 @@ jobs:
       - name: Install backend requirements
         run: pip install -r backend/requirements.txt
       - name: Install test-only ML deps (Stream B tests)
-        run: pip install pyarrow pandas scikit-learn joblib pillow-heif
+        run: pip install pyarrow pandas scikit-learn joblib pillow-heif "streamlit>=1.68" streamlit-image-coordinates
       - name: Run pytest (backend + ml stub tests)
         run: pytest
 

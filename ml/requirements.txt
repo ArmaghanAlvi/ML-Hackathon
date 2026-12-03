@@ -20,4 +20,6 @@ matplotlib
 tqdm
 requests
 jupyter
-streamlit
+# Labeling tool (Stream B): 1.68 is the version its keyboard shortcuts were tested on.
+streamlit>=1.68
+streamlit-image-coordinates

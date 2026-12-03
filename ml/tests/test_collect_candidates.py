@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import socket
 import zipfile
 from pathlib import Path
@@ -254,6 +255,21 @@ def test_images_only_retries_missing_files(labeling, lens, downloads):
     assert (labeling / "lens_cache" / "images" / "a_01" / "0.jpg").is_file()
     assert set(downloads) == {f"https://img.example.com/broken/{x}" for x in ("3", "3t")}  # 0 came from C's disk cache
     assert rows(labeling)[0]["image_kind"] == "image"
+
+
+def test_a_failed_retry_keeps_the_shared_row(labeling, lens, downloads, monkeypatch, tmp_path, capsys):
+    run(labeling, "--photos", "a_01")
+    before = (labeling / "candidates.csv").read_bytes()
+    shutil.rmtree(labeling / "lens_cache" / "images")  # a fresh clone, and every store link has died
+    shutil.rmtree(tmp_path / "cache")
+
+    def dead(url):
+        raise OSError("404")
+
+    monkeypatch.setattr(images, "_download", dead)
+    assert run(labeling, "--images-only") == 0
+    assert (labeling / "candidates.csv").read_bytes() == before
+    assert "downloaded 0 of 20" in capsys.readouterr().out
 
 
 def test_zip_holds_photos_and_candidate_images(labeling, lens, downloads, tmp_path):
