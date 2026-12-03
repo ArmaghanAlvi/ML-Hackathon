@@ -1,0 +1,11 @@
+{
+  "shipped_model": "distilbert",
+  "length_lr": {
+    "intercept": -5.924799553639416,
+    "coef": 1.3775078064894741
+  },
+  "distilbert_dir_default": "ml/artifacts/models/reviews_distilbert/best",
+  "max_length": 256,
+  "trained_at_positive_rate": 0.25,
+  "source": "TICKET-B15, reviews_selection.json"
+}

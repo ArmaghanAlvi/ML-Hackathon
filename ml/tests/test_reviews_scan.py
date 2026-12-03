@@ -202,9 +202,12 @@ def test_import_does_no_network_or_heavy_work():
 
 # 8. CLI, fallback and failure handling ------------------------------------------------------------------------------
 
-def test_prepare_is_still_a_stub():
-    with pytest.raises(NotImplementedError, match="TODO: Stage 4a"):
-        rp.main(["prepare"])
+def test_prepare_without_scan_files_fails_clearly(tmp_path, capsys):
+    code = rp.main(["prepare", "--scan-dir", str(tmp_path / "missing"), "--out-dir", str(tmp_path / "out"),
+                    "--metrics-out", str(tmp_path / "split.json")])
+    assert code == 2
+    assert "missing scan file(s)" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
 
 
 def test_source_fallback_records_sources_tried(tmp_path, toy_gz, capsys):
