@@ -35,7 +35,26 @@ distilbert (Stage 4c)
     Example:
         .venv-models/bin/python ml/src/train_reviews.py distilbert --epochs 1
 
-pandas, scikit-learn, joblib, torch and transformers are imported lazily, so importing this module does no heavy work.
+select (Stage 4d, validation only)
+    Adds the last two candidates (`length_lr`, `distilbert_len`) and applies the ship rule that was written down before
+    any DistilBERT result (docs/notes/stream-b.md, Log, 2026-12-02). The held-out split is never opened.
+
+    Outputs: ml/artifacts/metrics/reviews_selection.json and ml/inference/reviews_model.json (both committed).
+
+    Example:
+        .venv-models/bin/python ml/src/train_reviews.py select
+
+test (Stage 4e, runs ONCE)
+    Scores the held-out test split with every candidate, at the thresholds chosen on validation. Refuses to run before
+    `select`, if a frozen model file changed since, or if the test results already exist. There is no override.
+
+    Outputs: ml/artifacts/metrics/reviews.json, ml/artifacts/figures/reviews_pr_curves.png (committed) and
+             ml/artifacts/models/reviews_test_preds.parquet (gitignored).
+
+    Example:
+        .venv-models/bin/python ml/src/train_reviews.py test --trust-k 3
+
+pandas, scikit-learn, joblib, torch, transformers and matplotlib are imported lazily, so importing this module does no heavy work.
 """
 from __future__ import annotations
 
@@ -45,6 +64,7 @@ import json
 import os
 import random
 import shutil
+import subprocess
 import sys
 import time
 import traceback
@@ -68,6 +88,16 @@ BENCHMARK_WARMUP_STEPS = 5
 BUDGET_MIN = 60
 MIN_FINETUNE = 15_000
 
+# select / test (Stages 4d, 4e)
+TEXT_MODELS = ("tfidf_lr", "distilbert", "distilbert_len")  # simplest first: ties go to the simpler model
+CANDIDATES = ("length_lr", *TEXT_MODELS)
+N_RESAMPLES = 1000
+SHIP_RULE = ("Highest val PR-AUC wins, but a text model ships only if the paired bootstrap 95% interval of "
+             "[its PR-AUC - length_lr PR-AUC] is above 0; otherwise length_lr ships. If the interval between two "
+             "qualifying text models includes 0, the simpler one ships (tfidf_lr < distilbert < distilbert_len).")
+K_GRID = (0.5, 1, 2, 3)
+N_REVIEWS_GRID = (3, 5, 10, 20)
+
 
 def best_macro_f1_threshold(y, scores) -> float:
     """The score cutoff (predict helpful when score >= cutoff) with the highest macro-F1. Ties: the higher cutoff."""
@@ -86,14 +116,17 @@ def best_macro_f1_threshold(y, scores) -> float:
     return float(ranked[last_of_tie][np.argmax(f1_pos + f1_neg)])
 
 
-def evaluate(y, scores, categories) -> dict:
-    """PR-AUC (primary), ROC-AUC, and macro-F1 at the cutoff that maximizes it, pooled and per category."""
+def evaluate(y, scores, categories, threshold: float | None = None) -> dict:
+    """PR-AUC (primary), ROC-AUC and macro-F1, pooled and per category.
+
+    Without a `threshold`, macro-F1 uses the cutoff that maximizes it (validation only).
+    """
     import numpy as np
     from sklearn.metrics import (average_precision_score, confusion_matrix, f1_score, precision_score, recall_score,
                                  roc_auc_score)
 
     y, scores, categories = np.asarray(y), np.asarray(scores, dtype=float), np.asarray(categories)
-    threshold = best_macro_f1_threshold(y, scores)
+    threshold = best_macro_f1_threshold(y, scores) if threshold is None else threshold
     pred = (scores >= threshold).astype(int)
 
     def core(mask) -> dict:
@@ -484,6 +517,291 @@ def _benchmark(args: argparse.Namespace, train_step, batches: list[list[int]], n
     print(f"run size: {choose_run_size(samples_per_sec, val_min, n_pool, args.evals_per_epoch)}", flush=True)
 
 
+# --------------------------------------------------------------------------- select and test
+
+def _sigmoid(x):
+    import numpy as np
+
+    return 1 / (1 + np.exp(-x))
+
+
+def _write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _stamp() -> dict:
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    return {"created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "git_head": head}
+
+
+def frozen_hashes(args: argparse.Namespace) -> dict[str, str]:
+    """SHA-256 of the saved models, so `test` can prove they are the ones `select` judged."""
+    files = {"tfidf_lr": Path(args.tfidf_model), "distilbert": Path(args.distilbert_dir) / "best" / "model.safetensors"}
+    return {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in files.items()}
+
+
+def fit_length_lr(train) -> dict:
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+
+    model = LogisticRegression(C=1.0).fit(np.log1p(train[["word_count"]].to_numpy()), train["label"])
+    return {"intercept": float(model.intercept_[0]), "coef": float(model.coef_[0, 0])}
+
+
+def fit_combiner(stack) -> dict:
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.preprocessing import StandardScaler
+
+    x = np.column_stack([stack["logit"], np.log1p(stack["word_count"])])
+    scaler = StandardScaler().fit(x)
+    model = LogisticRegression(C=1.0).fit(scaler.transform(x), stack["label"])
+    return {"intercept": float(model.intercept_[0]), "coefs": model.coef_[0].tolist(),
+            "scaler_mean": scaler.mean_.tolist(), "scaler_scale": scaler.scale_.tolist()}
+
+
+def candidate_scores(df, distilbert_logit, tfidf, coefs: dict) -> dict:
+    """P(helpful) per row for every candidate."""
+    import numpy as np
+
+    log_words, logit = np.log1p(df["word_count"].to_numpy()), np.asarray(distilbert_logit)
+    length, combiner = coefs["length_lr"], coefs["distilbert_len"]
+    z = (np.column_stack([logit, log_words]) - combiner["scaler_mean"]) / combiner["scaler_scale"]
+    return {
+        "length_lr": _sigmoid(length["intercept"] + length["coef"] * log_words),
+        "tfidf_lr": tfidf.predict_proba(df["text"])[:, 1],
+        "distilbert": _sigmoid(logit),
+        "distilbert_len": _sigmoid(combiner["intercept"] + z @ np.array(combiner["coefs"])),
+    }
+
+
+def bootstrap_pr_auc(products, y, scores: dict, n: int = N_RESAMPLES) -> dict:
+    """PR-AUC of each model on `n` resamples of products. Every model sees the same resamples, so they can be paired."""
+    import numpy as np
+    from sklearn.metrics import average_precision_score
+
+    _, product = np.unique(np.asarray(products), return_inverse=True)
+    n_products, y = product.max() + 1, np.asarray(y)
+    rng = np.random.default_rng(0)
+    out = {name: np.empty(n) for name in scores}
+    for i in range(n):
+        times_drawn = np.bincount(rng.integers(0, n_products, n_products), minlength=n_products)
+        weight = times_drawn[product]
+        for name, s in scores.items():
+            out[name][i] = average_precision_score(y, s, sample_weight=weight)
+    return out
+
+
+def interval(values) -> list[float]:
+    import numpy as np
+
+    return np.percentile(values, [2.5, 97.5]).tolist()
+
+
+def choose_model(pr_auc: dict[str, float], boot: dict) -> tuple[str, list[str]]:
+    """Apply SHIP_RULE. Returns (model to ship, the decision step by step)."""
+    steps, qualified = [], []
+    for name in TEXT_MODELS:
+        low, high = interval(boot[name] - boot["length_lr"])
+        if low > 0:
+            qualified.append(name)
+        steps.append(f"{name} vs length_lr: [{low:+.4f}, {high:+.4f}] -> "
+                     f"{'qualifies' if low > 0 else 'does not qualify'}")
+    if not qualified:
+        return "length_lr", [*steps, "no text model qualifies -> length_lr ships"]
+    best = max(qualified, key=pr_auc.__getitem__)
+    steps.append(f"highest val PR-AUC among qualifiers: {best}")
+    for name in qualified[:qualified.index(best)]:  # simpler than the best one, simplest first
+        low, high = interval(boot[best] - boot[name])
+        steps.append(f"{best} vs simpler {name}: [{low:+.4f}, {high:+.4f}] -> {'tie' if low <= 0 else 'better'}")
+        if low <= 0 <= high:
+            return name, [*steps, f"{name} ships (tied with {best}, and simpler)"]
+    return best, [*steps, f"{best} ships"]
+
+
+def prior_shares(mean_score: float) -> dict:
+    """How much of trust_rating is the prior (k) instead of the reviews, for N reviews with this mean score."""
+    return {
+        "mean_score": mean_score,
+        "prior_share": {f"k={k}": {f"N={n}": k / (n * mean_score + k) for n in N_REVIEWS_GRID} for k in K_GRID},
+        "k_for_half_at_5_reviews": 5 * mean_score,
+    }
+
+
+def score_table(df, scores: dict, thresholds: dict | None = None) -> dict:
+    """Every metric per model, with paired product-level intervals."""
+    boot = bootstrap_pr_auc(df["parent_asin"], df["label"], scores)
+    table = {}
+    for name, s in scores.items():
+        table[name] = {**evaluate(df["label"], s, df["category"], thresholds and thresholds[name]),
+                       "pr_auc_ci": interval(boot[name])}
+        if name != "length_lr":
+            table[name]["pr_auc_minus_length_lr"] = table[name]["pr_auc"] - table["length_lr"]["pr_auc"]
+            table[name]["pr_auc_minus_length_lr_ci"] = interval(boot[name] - boot["length_lr"])
+    return {"models": table, "boot": boot}
+
+
+def _print_table(title: str, models: dict) -> None:
+    print(title)
+    print(f"{'model':<15} {'PR-AUC [95% CI]':<24} {'minus length_lr [95% CI]':<27} {'ROC-AUC':>7} {'macro-F1':>9}")
+    for name, m in models.items():
+        low, high = m["pr_auc_ci"]
+        diff = ""
+        if name != "length_lr":
+            d_low, d_high = m["pr_auc_minus_length_lr_ci"]
+            diff = f"{m['pr_auc_minus_length_lr']:+.4f} [{d_low:+.4f}, {d_high:+.4f}]"
+        print(f"{name:<15} {m['pr_auc']:.4f} [{low:.4f}, {high:.4f}]  {diff:<27} {m['roc_auc']:>7.4f} "
+              f"{m['macro_f1']:>9.4f}")
+
+
+def _predictions(path: Path, df):
+    """Saved DistilBERT predictions, checked row by row against the reviews they belong to."""
+    import pandas as pd
+
+    preds, columns = pd.read_parquet(path), ["parent_asin", "category", "label", "word_count"]
+    if len(preds) != len(df) or not (preds[columns].to_numpy() == df[columns].to_numpy()).all():
+        raise ValueError(f"{path} doesn't match the reviews it should belong to")
+    return preds
+
+
+def select(args: argparse.Namespace) -> int:
+    import joblib
+    import pandas as pd
+
+    if Path(args.test_metrics).exists():
+        print(f"ERROR: {args.test_metrics} exists, so the test set was already opened", file=sys.stderr)
+        return 2
+    train, val = (pd.read_parquet(Path(args.data_dir) / f"{split}.parquet") for split in ("train", "val"))
+    stack = split_stack(train)[1]
+    val_preds = _predictions(Path(args.distilbert_dir) / "val_preds.parquet", val)
+    stack_preds = _predictions(Path(args.distilbert_dir) / "stack_preds.parquet", stack)
+    tfidf = joblib.load(args.tfidf_model)
+
+    coefs = {"length_lr": fit_length_lr(train), "distilbert_len": fit_combiner(stack_preds)}
+    scores = candidate_scores(val, val_preds["logit"], tfidf, coefs)
+    result = score_table(val, scores)
+    models, boot = result["models"], result["boot"]
+    shipped, steps = choose_model({name: m["pr_auc"] for name, m in models.items()}, boot)
+
+    # trust_rating's k is on the same scale as the scores. length_lr is included because it's what runs without torch.
+    stack_scores = candidate_scores(stack, stack_preds["logit"], tfidf, coefs)
+    trust = {name: {**prior_shares(float(scores[name].mean())), "median_score": float(pd.Series(scores[name]).median()),
+                    "stack_mean_score": float(stack_scores[name].mean()),
+                    "stack_median_score": float(pd.Series(stack_scores[name]).median())}
+             for name in dict.fromkeys((shipped, "length_lr"))}
+
+    report = {
+        "split": "val", "test_used": False, **_stamp(), "n_val": len(val), "n_products": int(val["parent_asin"].nunique()),
+        "n_stack": len(stack), "val_prevalence": float(val["label"].mean()), "rule": SHIP_RULE,
+        "bootstrap": {"unit": "parent_asin", "resamples": N_RESAMPLES, "seed": 0, "interval": "95% percentile"},
+        "models": models,
+        "between_text_models": {f"{b} - {a}": interval(boot[b] - boot[a])
+                                for i, a in enumerate(TEXT_MODELS) for b in TEXT_MODELS[i + 1:]},
+        "decision": steps, "shipped_model": shipped, "trust_rating": trust, "coefficients": coefs,
+        "model_sha256": frozen_hashes(args),
+    }
+    config = {"shipped_model": shipped, "length_lr": coefs["length_lr"]}
+    if shipped == "distilbert_len":
+        config["distilbert_len"] = coefs["distilbert_len"]
+    if shipped.startswith("distilbert"):
+        config.update(distilbert_dir_default="ml/artifacts/models/reviews_distilbert/best", max_length=256)
+    if shipped == "tfidf_lr":
+        config["tfidf_path_default"] = "ml/artifacts/models/reviews_tfidf_lr.joblib"
+    config.update(trained_at_positive_rate=0.25, source="TICKET-B15, reviews_selection.json")
+    _write_json(Path(args.selection), report)
+    _write_json(Path(args.config_out), config)
+
+    _print_table(f"validation: n={len(val):,}, prevalence {report['val_prevalence']:.4f}", models)
+    print("\n".join(["", *steps]))
+    for name, t in trust.items():
+        print(f"\ntrust_rating with {name} scores: val mean {t['mean_score']:.3f}, median {t['median_score']:.3f}; "
+              f"stack set (25% helpful) mean {t['stack_mean_score']:.3f}, median {t['stack_median_score']:.3f}; "
+              f"prior share is 50% for 5 reviews at k={t['k_for_half_at_5_reviews']:.2f}")
+        for k, row in t["prior_share"].items():
+            print(f"  {k:<6}" + "  ".join(f"{n}: {share:.0%}" for n, share in row.items()))
+    return 0
+
+
+def test(args: argparse.Namespace) -> int:
+    selection_path, metrics_out = Path(args.selection), Path(args.metrics_out)
+    if not selection_path.is_file():
+        print(f"ERROR: {selection_path} is missing: run `select` first", file=sys.stderr)
+        return 2
+    if metrics_out.exists():
+        print(f"ERROR: {metrics_out} exists: the test set was already used, and it is used only once", file=sys.stderr)
+        return 2
+    selection = json.loads(selection_path.read_text(encoding="utf-8"))
+    hashes = frozen_hashes(args)
+    if hashes != selection["model_sha256"]:
+        print("ERROR: a saved model changed since `select`", file=sys.stderr)
+        return 2
+
+    import joblib
+    import pandas as pd
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    best = Path(args.distilbert_dir) / "best"
+    tokenizer = AutoTokenizer.from_pretrained(best, local_files_only=True)
+    model = AutoModelForSequenceClassification.from_pretrained(best, dtype=torch.float32, local_files_only=True)
+    tfidf = joblib.load(args.tfidf_model)
+
+    df = pd.read_parquet(Path(args.data_dir) / "test.parquet")
+    ids, _ = tokenize(tokenizer, df["text"], args.max_length)
+    logit = predict_logits(model.to(args.device), ids, tokenizer.pad_token_id, args.device)
+    scores = candidate_scores(df, logit, tfidf, selection["coefficients"])
+    preds = df[["parent_asin", "category", "label", "word_count"]].assign(**scores)
+    Path(args.preds_out).parent.mkdir(parents=True, exist_ok=True)
+    preds.to_parquet(args.preds_out, index=False)
+
+    val = selection["models"]
+    models = score_table(df, scores, {name: m["threshold"] for name, m in val.items()})["models"]
+    _write_json(metrics_out, {
+        "split": "test", "test_used": True, "test_runs": 1, **_stamp(), "shipped_model": selection["shipped_model"],
+        "selected_at": selection["created_at"], "trust_rating_k": args.trust_k, "n_test": len(df),
+        "n_products": int(df["parent_asin"].nunique()), "test_prevalence": float(df["label"].mean()),
+        "thresholds": "macro-F1 and the confusion matrices use each model's validation threshold",
+        "bootstrap": selection["bootstrap"], "model_sha256": hashes, "test": models, "val": val,
+    })
+    _print_table(f"test: n={len(df):,}, prevalence {df['label'].mean():.4f}", models)
+    plot_pr_curves(preds, Path(args.figure_out))  # after the results are safe: it can be redrawn from the predictions
+    return 0
+
+
+def plot_pr_curves(preds, path: Path) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.metrics import average_precision_score, precision_recall_curve
+
+    ink, muted = "#191919", "#666666"
+    looks = {"distilbert_len": ("DistilBERT + length", "#257de0"), "distilbert": ("DistilBERT", "#f47230"),
+             "tfidf_lr": ("TF-IDF + logistic regression", "#00b894"), "length_lr": ("Review length only", ink)}
+    fig, ax = plt.subplots(figsize=(11, 7), dpi=180)
+    for name, (label, color) in looks.items():
+        precision, recall, _ = precision_recall_curve(preds["label"], preds[name])
+        ax.plot(recall, precision, color=color, linewidth=2.2,
+                label=f"{label}: {average_precision_score(preds['label'], preds[name]):.3f}")
+    prevalence = preds["label"].mean()
+    ax.axhline(prevalence, color=muted, linestyle="--", linewidth=1.5, label=f"Random order: {prevalence:.3f}")
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.set_xlabel("Recall (share of helpful reviews found)", fontsize=17, color=ink)
+    ax.set_ylabel("Precision (share of picks that are helpful)", fontsize=17, color=ink)
+    ax.set_title("Finding helpful reviews, test set", fontsize=21, color=ink, loc="left", pad=14)
+    ax.tick_params(labelsize=15, colors=muted, length=0, pad=8)
+    ax.grid(color="#e6e6e6", linewidth=0.8)
+    ax.spines[:].set_visible(False)
+    legend = ax.legend(title="PR-AUC", fontsize=16, title_fontsize=16, labelcolor=ink, framealpha=1, edgecolor="white")
+    legend._legend_box.align = "left"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="train_reviews.py", description="Train the review-helpfulness models.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -511,6 +829,27 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--resume", action="store_true", help="Continue from {out-dir}/last (same flags)")
     d.add_argument("--benchmark-steps", type=int, default=0, help="Only time N training steps; saves nothing")
     d.set_defaults(func=distilbert)
+
+    s = sub.add_parser("select", help="Apply the ship rule on validation (Stage 4d).")
+    s.add_argument("--config-out", default="ml/inference/reviews_model.json", help="(default: %(default)s)")
+    s.add_argument("--test-metrics", default="ml/artifacts/metrics/reviews.json",
+                   help="Refuses to run if this exists (default: %(default)s)")
+    s.set_defaults(func=select)
+
+    t = sub.add_parser("test", help="Score the test split ONCE, after `select` (Stage 4e).")
+    t.add_argument("--trust-k", type=float, required=True, help="The confirmed k of trust_rating (only recorded)")
+    t.add_argument("--metrics-out", default="ml/artifacts/metrics/reviews.json", help="(default: %(default)s)")
+    t.add_argument("--figure-out", default="ml/artifacts/figures/reviews_pr_curves.png", help="(default: %(default)s)")
+    t.add_argument("--preds-out", default="ml/artifacts/models/reviews_test_preds.parquet", help="(default: %(default)s)")
+    t.add_argument("--max-length", type=int, default=256, help="Same as in training (default: %(default)s)")
+    t.add_argument("--device", default="mps", help="mps or cpu (default: %(default)s)")
+    t.set_defaults(func=test)
+    for p in (s, t):
+        p.add_argument("--data-dir", default="ml/data/reviews", help="(default: %(default)s)")
+        p.add_argument("--selection", default="ml/artifacts/metrics/reviews_selection.json", help="(default: %(default)s)")
+        p.add_argument("--distilbert-dir", default="ml/artifacts/models/reviews_distilbert", help="(default: %(default)s)")
+        p.add_argument("--tfidf-model", default="ml/artifacts/models/reviews_tfidf_lr.joblib",
+                       help="(default: %(default)s)")
     return parser
 
 

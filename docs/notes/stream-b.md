@@ -15,17 +15,28 @@
 - **Agreement (`agreement.py kappa`):** Cohen's kappa says how much B and D agree beyond chance. The weighted version counts identical vs. similar as a smaller miss than identical vs. none. It only uses labels from before any discussion.
 - **Final labels (`agreement.py build`):** the owner's label, or the discussed one where B and D disagreed. It refuses to write `labels.csv` while anything is open.
 - **Practice data (`synthetic.py`):** makes a fake workspace by running the real scripts with a fake Lens, so the whole flow can be tried without photos or searches.
+- **Why length is hard to beat:** people vote for reviews that explain a lot, and those are long. Word count alone already finds helpful reviews about five times better than chance.
+- **Stack set:** 10% of training products that DistilBERT never saw. Combining its score with length has to be learned there, because on reviews it trained on its scores look better than they really are.
+- **What the intervals say:** we redraw the products 1,000 times and look at how much the difference between two models moves. If the whole range is above 0, the better model isn't just lucky.
+- **Serving reviews (`ml/inference/reviews.py`):** length model by default, DistilBERT with `REVIEWS_BACKEND=distilbert`, and the old length stub if the config file is broken. `active_tier()` says which one is running.
 
 ## Key decisions
 - Real-photo split by `object_id`; demo objects always in test; primary metric NDCG@3; paired bootstrap over objects (pre-registered in `docs/decisions.md`).
 - Labels judge product identity, not buyability; a different color/size/pack of the same model is **identical** (matches the matcher's `parent_asin` positives).
 - Review label: helpful = ≥3 votes, not helpful = 0, reviews dated 2015-01 … 2021-12; prevalence 6.5%.
-- Length heuristic `length_score` is the stub, the Stage 4 baseline and the fallback (one function).
+- Length heuristic `length_score` is the stub, the Stage 4 baseline and the last fallback (one function).
+- Review model: `distilbert` ships, chosen on validation by a rule written down beforehand. It's opt-in; the default is `length_lr`.
+- `trust_rating` k = 1 (was 3): with 5 reviews, the reviews count about half.
+- **To do (team):** add `REVIEWS_BACKEND` to `CLAUDE.md` §5, next to `MATCHER_BACKEND` and `DETECTOR`, as a switch that allows importing torch. It's read from the real environment, so putting it in `.env` does nothing unless the backend passes it on.
 
 ## What I'd say if a judge asks…
 - *Why is a different color "identical"?* The matcher is trained on same-parent_asin pairs, where color/size variants share a listing, so labels match what it learned. Picking the exact variant is the job of text refinement ("yellow version") and the product cards.
 - *Why drop reviews after 2021?* Votes accumulate over months; a 2023 review with 0 votes may never have been seen. The vote-vs-date plot (`ml/artifacts/figures/review_votes_by_quarter.png`) shows the drop starting in 2022Q4.
-- *Why PR-AUC, not accuracy?* Only 6.5% of reviews are helpful, so "always not helpful" scores 93.5% accuracy. PR-AUC's random floor is 0.065, and length alone reaches 0.33.
+- *Why PR-AUC, not accuracy?* Only 6.5% of reviews are helpful, so "always not helpful" scores 93.5% accuracy. PR-AUC's random floor is about 0.06, and length alone reaches 0.29 on test.
+- *Did you tune on test?* No. The rule for choosing was written down before DistilBERT had any result, the choice was made on validation, and test was scored once afterwards. The log below has the timestamps, and the script refuses to run a second time.
+- *Why not just use length?* By default we do: it's instant and nearly as good. DistilBERT is measurably better (+0.022 PR-AUC on test, interval +0.009 to +0.036), so it's there when the machine can run it.
+- *DistilBERT + length scored higher. Why not ship it?* On validation the difference could be luck, and our rule says ties go to the simpler model. Switching after seeing test would be tuning on test.
+- *Does Amazon helpfulness transfer to Google reviews?* We don't know yet. What makes a review useful should be similar, but we haven't measured it, so the score only shifts a rating that starts from the product's overall stars.
 
 
 
@@ -47,3 +58,5 @@ Dated entries: decisions, data findings, and **every test-set run** (date, model
   excludes 0. Otherwise length_lr ships (calibrated probabilities, same ranking as raw length).
   Ties (difference interval includes 0 between two text models) go to the simpler model.
   Test is opened once, in B15, after this choice is made.
+- 2026-12-03 17:01 EST: Ship decision on val (TICKET-B15): distilbert ships. Its PR-AUC beats length_lr by 0.0185 (95% interval +0.0060 to +0.0334). distilbert_len scored slightly higher but tied with it (−0.0050 to +0.0099), so the simpler model wins. tfidf_lr didn't beat length (−0.0135 to +0.0111). Test not yet opened.
+- 2026-12-03 17:19 EST: Review test set opened once (TICKET-B15). Models frozen at d306a93 (file hashes in reviews_selection.json); shipped distilbert, as decided on val. Test PR-AUC: distilbert 0.314 [0.284, 0.342], distilbert_len 0.319 [0.289, 0.348], tfidf_lr 0.305 [0.274, 0.335], length_lr 0.291 [0.263, 0.320]; random 0.062. Nothing was changed afterwards.

@@ -136,6 +136,95 @@ def test_batches_cover_every_row_once():
     assert len(batches) == 251 and batches == tr.make_batches(lengths, 4, seed=0)
 
 
+# select and test ------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def workspace(tmp_path):
+    """Returns build(signal) -> run(command, *flags). `signal` is the only thing that tells helpful reviews apart."""
+    import numpy as np
+
+    def build(signal: str):
+        rng = np.random.default_rng(0)
+        data, bert_dir = tmp_path / "data", tmp_path / "bert"
+        data.mkdir()
+        (bert_dir / "best").mkdir(parents=True)
+        (bert_dir / "best" / "model.safetensors").write_bytes(b"weights")
+        (data / "test.parquet").write_bytes(b"not a parquet file")  # reading it would crash
+        splits = {}
+        for name, seed in (("train", 1), ("val", 2)):
+            df = make_split(600, seed)
+            if signal != "text":
+                df["text"] = [" ".join(rng.choice(FILLER, 10)) for _ in range(len(df))]
+            if signal == "length":
+                df["word_count"] = 10 + 50 * df["label"]
+            splits[name] = df
+            df.to_parquet(data / f"{name}.parquet", index=False)
+        for name, df in (("val", splits["val"]), ("stack", tr.split_stack(splits["train"])[1])):
+            logit = rng.normal(size=len(df)) + (2 * df["label"] if signal == "distilbert" else 0)
+            df[["parent_asin", "category", "label", "word_count"]].assign(logit=logit).to_parquet(
+                bert_dir / f"{name}_preds.parquet", index=False)
+        joblib.dump(tr.fit_tfidf_lr(splits["train"], splits["val"])[0], tmp_path / "tfidf.joblib")
+
+        def run(command: str, *flags: str) -> int:
+            paths = {"--data-dir": data, "--selection": tmp_path / "selection.json", "--distilbert-dir": bert_dir,
+                     "--tfidf-model": tmp_path / "tfidf.joblib"}
+            paths |= ({"--config-out": tmp_path / "config.json", "--test-metrics": tmp_path / "test.json"}
+                      if command == "select" else
+                      {"--metrics-out": tmp_path / "test.json", "--figure-out": tmp_path / "pr.png",
+                       "--preds-out": tmp_path / "preds.parquet"})
+            return tr.main([command, *(str(x) for pair in paths.items() for x in pair), *flags])
+
+        return run
+
+    return build
+
+
+@pytest.mark.parametrize("signal, shipped", [
+    ("length", "length_lr"),        # no text model beats length
+    ("text", "tfidf_lr"),           # only TF-IDF does
+    ("distilbert", "distilbert"),   # distilbert and distilbert_len tie: the simpler one ships
+])
+def test_select_applies_the_ship_rule(workspace, tmp_path, signal, shipped):
+    assert workspace(signal)("select") == 0
+    report = json.loads((tmp_path / "selection.json").read_text())
+    config = json.loads((tmp_path / "config.json").read_text())
+    assert report["shipped_model"] == config["shipped_model"] == shipped
+    assert report["test_used"] is False and set(report["models"]) == set(tr.CANDIDATES)
+    assert set(config["length_lr"]) == {"intercept", "coef"}
+    if signal == "distilbert":
+        assert all("qualifies" in step for step in report["decision"][1:3])
+        low, high = report["between_text_models"]["distilbert_len - distilbert"]
+        assert low <= 0 <= high
+
+
+def test_bootstrap_resamples_whole_products():
+    import numpy as np
+    from sklearn.metrics import average_precision_score
+
+    rng = np.random.default_rng(5)
+    products, y, score = rng.integers(0, 20, 100), rng.integers(0, 2, 100), rng.random(100)
+    got = tr.bootstrap_pr_auc(products, y, {"a": score, "b": score}, n=3)
+    assert (got["a"] == got["b"]).all()  # paired: both models see the same resamples
+    draws = np.random.default_rng(0)
+    for value in got["a"]:
+        rows = np.concatenate([np.flatnonzero(products == p) for p in draws.integers(0, 20, 20)])
+        assert value == pytest.approx(average_precision_score(y[rows], score[rows]))
+
+
+def test_test_command_needs_a_selection_and_runs_once(workspace, tmp_path, capsys):
+    run = workspace("text")
+    assert run("test", "--trust-k", "3") == 2
+    assert "run `select` first" in capsys.readouterr().err
+    assert run("select") == 0
+    (tmp_path / "bert" / "best" / "model.safetensors").write_bytes(b"other weights")
+    assert run("test", "--trust-k", "3") == 2
+    assert "changed since" in capsys.readouterr().err
+    (tmp_path / "test.json").write_text("{}")
+    assert run("test", "--trust-k", "3") == 2
+    assert "used only once" in capsys.readouterr().err
+    assert run("select") == 2  # and the choice can't be redone afterwards
+
+
 # distilbert: training (torch only) ------------------------------------------------------------------------------------
 
 @pytest.fixture

@@ -39,7 +39,7 @@ Every locked decision and every fallback used. **Contract file:** changes need t
 - **Currency:** only USD prices are ranked.
 - **Test vectors:** Stream C's 12 cases, approved Sat 11/28.
 - **Price-outlier rule:** deferred to CP2.
-- **trust_rating (locked Sat 11/28; Stream B confirms k by Tue 12/1; Stream C implements):** for a candidate with fetched reviews i = 1..n, stars rᵢ and helpfulness hᵢ = score_reviews(textᵢ): trust = (Σ hᵢ·rᵢ + k·adjusted_rating) / (Σ hᵢ + k), k = 3. Null when no reviews were fetched. Fallback: if review fetching costs too much quota or the Google check looks poor, no trust_rating; the review model only picks which reviews appear on cards. Reviews are fetched for the top 2–3 products only, one page each (a fixed server setting).
+- **trust_rating (locked Sat 11/28; Stream B confirms k by Tue 12/1; Stream C implements):** for a candidate with fetched reviews i = 1..n, stars rᵢ and helpfulness hᵢ = score_reviews(textᵢ): trust = (Σ hᵢ·rᵢ + k·adjusted_rating) / (Σ hᵢ + k), k = 1 (confirmed 2026-12-03, TICKET-B15). Null when no reviews were fetched. Fallback: if review fetching costs too much quota or the Google check looks poor, no trust_rating; the review model only picks which reviews appear on cards. Reviews are fetched for the top 2–3 products only, one page each (a fixed server setting).
 
 ## Labeling definitions
 - **Real-photo labels:** identical / similar / none as defined in `labeling/guidelines.md` (v1.1). Identical = same model, any color/size/pack (same `parent_asin`), agreed with Stream A on Sat 11/28. Labels judge product identity, not whether the page is a store. File formats: `labeling/SCHEMA.md`.

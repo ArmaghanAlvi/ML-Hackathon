@@ -1,0 +1,490 @@
+{
+  "split": "test",
+  "test_used": true,
+  "test_runs": 1,
+  "created_at": "2026-12-03T22:19:46+00:00",
+  "git_head": "d306a934924376f3743225825ab7a57416c9b4ca",
+  "shipped_model": "distilbert",
+  "selected_at": "2026-12-03T22:01:11+00:00",
+  "trust_rating_k": 1.0,
+  "n_test": 16000,
+  "n_products": 11832,
+  "test_prevalence": 0.0618125,
+  "thresholds": "macro-F1 and the confusion matrices use each model's validation threshold",
+  "bootstrap": {
+    "unit": "parent_asin",
+    "resamples": 1000,
+    "seed": 0,
+    "interval": "95% percentile"
+  },
+  "model_sha256": {
+    "tfidf_lr": "30ac4a99dc208ec30ff03366af798e17cfba3ec949c1a0a7f650e92f77c8c4c4",
+    "distilbert": "69bd838707ad399ed8f0a569db2dff0b35850242cee85cd63b66a43398a271a9"
+  },
+  "test": {
+    "length_lr": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.2910350181860456,
+      "roc_auc": 0.8036359787116681,
+      "macro_f1": 0.6474961792760221,
+      "threshold": 0.5102034408768643,
+      "precision_helpful": 0.3063629222309505,
+      "recall_helpful": 0.3943377148634985,
+      "confusion_matrix": [
+        [
+          14128,
+          883
+        ],
+        [
+          599,
+          390
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.2152362537264541,
+          "roc_auc": 0.8100242783189007,
+          "macro_f1": 0.6123890569004439
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.2778664855610147,
+          "roc_auc": 0.783052554434787,
+          "macro_f1": 0.6398690607890487
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.31912260397522385,
+          "roc_auc": 0.8203728678470433,
+          "macro_f1": 0.6565298882554753
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.36304620189655834,
+          "roc_auc": 0.8095757282430192,
+          "macro_f1": 0.6703104809136311
+        }
+      },
+      "pr_auc_ci": [
+        0.2630480685146922,
+        0.3200360206683148
+      ]
+    },
+    "tfidf_lr": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.3054199682573663,
+      "roc_auc": 0.8032186238349378,
+      "macro_f1": 0.6491729825063158,
+      "threshold": 0.7691550525066597,
+      "precision_helpful": 0.33429394812680113,
+      "recall_helpful": 0.3518705763397371,
+      "confusion_matrix": [
+        [
+          14318,
+          693
+        ],
+        [
+          641,
+          348
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.2343880524783105,
+          "roc_auc": 0.8178106698879188,
+          "macro_f1": 0.6311656886815491
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.30522680886222947,
+          "roc_auc": 0.7905494112491301,
+          "macro_f1": 0.6454754041276862
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.3151631681006622,
+          "roc_auc": 0.8079092292728616,
+          "macro_f1": 0.6472376222788279
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.35864073147840786,
+          "roc_auc": 0.8022838725176873,
+          "macro_f1": 0.6631759246506266
+        }
+      },
+      "pr_auc_ci": [
+        0.2744985688510627,
+        0.335385041168053
+      ],
+      "pr_auc_minus_length_lr": 0.014384950071320679,
+      "pr_auc_minus_length_lr_ci": [
+        0.001898211084519788,
+        0.02613023521762847
+      ]
+    },
+    "distilbert": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.31351752627624413,
+      "roc_auc": 0.8202639264404622,
+      "macro_f1": 0.6582511000042719,
+      "threshold": 0.6073112110265416,
+      "precision_helpful": 0.3643979057591623,
+      "recall_helpful": 0.3518705763397371,
+      "confusion_matrix": [
+        [
+          14404,
+          607
+        ],
+        [
+          641,
+          348
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.24832635949585755,
+          "roc_auc": 0.826195099823137,
+          "macro_f1": 0.636513358938233
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.2973870024773234,
+          "roc_auc": 0.8033269126180489,
+          "macro_f1": 0.6480619410983667
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.3225967678807024,
+          "roc_auc": 0.8255225688503034,
+          "macro_f1": 0.6608
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.3744356417577073,
+          "roc_auc": 0.8238503698754689,
+          "macro_f1": 0.6748976666518893
+        }
+      },
+      "pr_auc_ci": [
+        0.28350455125727203,
+        0.34180660264654317
+      ],
+      "pr_auc_minus_length_lr": 0.022482508090198527,
+      "pr_auc_minus_length_lr_ci": [
+        0.009101000795697149,
+        0.036324113584497324
+      ]
+    },
+    "distilbert_len": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.31874716280110243,
+      "roc_auc": 0.8211994048988276,
+      "macro_f1": 0.6588644060173832,
+      "threshold": 0.5043604304412544,
+      "precision_helpful": 0.32644956314535345,
+      "recall_helpful": 0.4155712841253792,
+      "confusion_matrix": [
+        [
+          14163,
+          848
+        ],
+        [
+          578,
+          411
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.2416464744575362,
+          "roc_auc": 0.8282797392416806,
+          "macro_f1": 0.632378932484977
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.3073546866272767,
+          "roc_auc": 0.8038457582975933,
+          "macro_f1": 0.6572815636596122
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.3293242186978667,
+          "roc_auc": 0.829799257911706,
+          "macro_f1": 0.6566445011616862
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.38361041785068467,
+          "roc_auc": 0.8243027954817062,
+          "macro_f1": 0.6763380612447073
+        }
+      },
+      "pr_auc_ci": [
+        0.28916166466546517,
+        0.34827918848336403
+      ],
+      "pr_auc_minus_length_lr": 0.027712144615056833,
+      "pr_auc_minus_length_lr_ci": [
+        0.019126738870023426,
+        0.035506065358160116
+      ]
+    }
+  },
+  "val": {
+    "length_lr": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.30013899609231953,
+      "roc_auc": 0.8043531137496137,
+      "macro_f1": 0.65409097395683,
+      "threshold": 0.5102034408768643,
+      "precision_helpful": 0.3137852246763138,
+      "recall_helpful": 0.416582406471183,
+      "confusion_matrix": [
+        [
+          14110,
+          901
+        ],
+        [
+          577,
+          412
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.23233978080823448,
+          "roc_auc": 0.8061710083912259,
+          "macro_f1": 0.6213758050908492
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.32614170808608023,
+          "roc_auc": 0.7965694108970566,
+          "macro_f1": 0.650151643486893
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.3295181609968609,
+          "roc_auc": 0.8285412426376556,
+          "macro_f1": 0.6725889926786165
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.328049042247881,
+          "roc_auc": 0.7965676152698904,
+          "macro_f1": 0.6646323136257359
+        }
+      },
+      "pr_auc_ci": [
+        0.27227365604524073,
+        0.3322402570672073
+      ]
+    },
+    "tfidf_lr": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.2985821126325428,
+      "roc_auc": 0.7955180019990732,
+      "macro_f1": 0.6603519880394271,
+      "threshold": 0.7691550525066597,
+      "precision_helpful": 0.3493975903614458,
+      "recall_helpful": 0.38119312436804853,
+      "confusion_matrix": [
+        [
+          14309,
+          702
+        ],
+        [
+          612,
+          377
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.24389085857629295,
+          "roc_auc": 0.7994090973188512,
+          "macro_f1": 0.6421052631578947
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.33200333579787666,
+          "roc_auc": 0.7862856115754472,
+          "macro_f1": 0.666789258379815
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.31028563846525714,
+          "roc_auc": 0.8151533709180641,
+          "macro_f1": 0.6707756012103838
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.3164096665101002,
+          "roc_auc": 0.7881192685084598,
+          "macro_f1": 0.6561592269313286
+        }
+      },
+      "pr_auc_ci": [
+        0.26954419805667185,
+        0.3312859086119735
+      ],
+      "pr_auc_minus_length_lr": -0.0015568834597767256,
+      "pr_auc_minus_length_lr_ci": [
+        -0.013497632905857962,
+        0.011105820597718736
+      ]
+    },
+    "distilbert": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.31866416383354834,
+      "roc_auc": 0.8162897596026479,
+      "macro_f1": 0.6647766684153403,
+      "threshold": 0.6073112110265416,
+      "precision_helpful": 0.37422680412371134,
+      "recall_helpful": 0.36703741152679475,
+      "confusion_matrix": [
+        [
+          14404,
+          607
+        ],
+        [
+          626,
+          363
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.2520980451902349,
+          "roc_auc": 0.8087143704202068,
+          "macro_f1": 0.6334128641017994
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.3397825880835765,
+          "roc_auc": 0.8026746494780505,
+          "macro_f1": 0.6652636152984923
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.33574913403598006,
+          "roc_auc": 0.8362677641888363,
+          "macro_f1": 0.6823376668623877
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.35039527303726326,
+          "roc_auc": 0.8160995125903207,
+          "macro_f1": 0.6644781911973325
+        }
+      },
+      "pr_auc_ci": [
+        0.2880408380833894,
+        0.35369801294786707
+      ],
+      "pr_auc_minus_length_lr": 0.01852516774122881,
+      "pr_auc_minus_length_lr_ci": [
+        0.005956445329056378,
+        0.03339538010250251
+      ]
+    },
+    "distilbert_len": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.32228874759729514,
+      "roc_auc": 0.8184411983958647,
+      "macro_f1": 0.6657204843328284,
+      "threshold": 0.5043604304412544,
+      "precision_helpful": 0.33436293436293435,
+      "recall_helpful": 0.4378159757330637,
+      "confusion_matrix": [
+        [
+          14149,
+          862
+        ],
+        [
+          556,
+          433
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.2524880019289877,
+          "roc_auc": 0.8155697249873001,
+          "macro_f1": 0.6338054130441462
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.34553233711056686,
+          "roc_auc": 0.807180268298807,
+          "macro_f1": 0.6699936181913491
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.34267753417035035,
+          "roc_auc": 0.8390866189952989,
+          "macro_f1": 0.6765236093092473
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.34846839435836713,
+          "roc_auc": 0.8147264534830196,
+          "macro_f1": 0.6712538041494538
+        }
+      },
+      "pr_auc_ci": [
+        0.2933760136739385,
+        0.3571462178790959
+      ],
+      "pr_auc_minus_length_lr": 0.022149751504975612,
+      "pr_auc_minus_length_lr_ci": [
+        0.014148886081566284,
+        0.03025096736289828
+      ]
+    }
+  }
+}
