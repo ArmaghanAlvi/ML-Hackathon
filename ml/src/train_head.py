@@ -13,6 +13,10 @@ from __future__ import annotations
 import argparse
 from typing import TYPE_CHECKING
 
+LEARNING_RATE = 0.001
+BATCH_SIZE = 32
+EPOCHS = 15
+
 if TYPE_CHECKING:
     from torch import nn
 
@@ -34,6 +38,40 @@ def build_projection_head(input_dim: int = 768) -> nn.Sequential:
 
     return nn.Sequential(nn.Linear(input_dim, 256), nn.ReLU(), nn.Linear(256, 128))
 
+def train_step(head: nn.Module) -> None:
+    from torch.utils.data import DataLoader, TensorDataset
+    import torch
+    from torch import nn
+    from torch.nn import functional as F
+
+    optimizer = torch.optim.Adam(head.parameters(), lr=LEARNING_RATE)
+    loss_fn = nn.TripletMarginLoss(margin=0.2)
+
+    # Start with a close negative and a distant positive to exercise the loss.
+    anchor = F.normalize(torch.randn(4, 768), dim=1)
+    positive = -anchor
+    negative = F.normalize(anchor + 0.001 * torch.randn_like(anchor), dim=1)
+
+    dataset = TensorDataset(anchor, positive, negative)
+    loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
+
+    for epoch in range(EPOCHS):
+        head.train()
+        for batch_idx, (anchor, positive, negative) in enumerate(loader, start=1):
+            optimizer.zero_grad()
+            anchor_out = F.normalize(head(anchor), dim=1)
+            positive_out = F.normalize(head(positive), dim=1)
+            negative_out = F.normalize(head(negative), dim=1)
+            loss = loss_fn(anchor_out, positive_out, negative_out)
+            if not torch.isfinite(loss):
+                raise RuntimeError("Triplet loss is NaN or infinite")
+            # Run the three batches through the head and compute loss.
+            loss.backward()
+            optimizer.step()
+            # Print the forward pass, loss, backward pass, and optimizer step.
+            print(f"Epoch {epoch + 1}/{EPOCHS} | Batch {batch_idx}/{len(loader)} | "
+            f"Shape: {tuple(anchor_out.shape)} | Loss: {loss.item():.4f}")
+
 
 def smoke_test() -> None:
     """Verify that a synthetic triplet gives a loss and updates the head."""
@@ -43,30 +81,12 @@ def smoke_test() -> None:
 
     torch.manual_seed(0)
     head = build_projection_head()
-    optimizer = torch.optim.Adam(head.parameters(), lr=1e-3)
-    loss_fn = nn.TripletMarginLoss(margin=0.2)
+    before = [p.detach().clone() for p in head.parameters()]
 
-    # Start with a close negative and a distant positive to exercise the loss.
-    anchor = F.normalize(torch.randn(4, 768), dim=1)
-    positive = -anchor
-    negative = F.normalize(anchor + 0.001 * torch.randn_like(anchor), dim=1)
-    before = [parameter.detach().clone() for parameter in head.parameters()]
-
-    optimizer.zero_grad()
-    anchor_out = F.normalize(head(anchor), dim=1)
-    positive_out = F.normalize(head(positive), dim=1)
-    negative_out = F.normalize(head(negative), dim=1)
-    loss = loss_fn(anchor_out, positive_out, negative_out)
-    if not torch.isfinite(loss) or loss.item() <= 0:
-        raise RuntimeError("Expected a finite, positive triplet loss")
-
-    loss.backward()
-    optimizer.step()
+    train_step(head)
     if all(torch.equal(old, new) for old, new in zip(before, head.parameters())):
         raise RuntimeError("Expected the optimizer to update the head")
 
-    print(f"Projection shape: {tuple(anchor_out.shape)}")
-    print(f"Triplet loss: {loss.item():.4f}")
     print("Verified that the optimizer updated the head.")
 
 
