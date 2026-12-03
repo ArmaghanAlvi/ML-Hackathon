@@ -1,0 +1,152 @@
+{
+  "split": "val",
+  "test_used": false,
+  "created_at": "2026-12-03T03:26:28+00:00",
+  "config": {
+    "data_dir": "ml/data/reviews",
+    "out_dir": "ml/artifacts/models/reviews_distilbert",
+    "metrics_out": "ml/artifacts/metrics/reviews_distilbert_val.json",
+    "model_name": "distilbert-base-uncased",
+    "max_length": 256,
+    "batch_size": 32,
+    "lr": 3e-05,
+    "epochs": 2,
+    "n_finetune": 53702,
+    "evals_per_epoch": 4,
+    "device": "mps",
+    "seed": 0,
+    "n_stack": 6298,
+    "steps_per_epoch": 1679,
+    "total_steps": 3358,
+    "weight_decay": 0.01,
+    "warmup_fraction": 0.06,
+    "eval_batch_size": 64,
+    "optimizer": "AdamW",
+    "loss": "cross_entropy",
+    "precision": "fp32"
+  },
+  "torch_version": "2.15.0",
+  "transformers_version": "5.25.1",
+  "minutes": 10.7,
+  "truncated_share": {
+    "train": 0.023716666666666667,
+    "val": 0.00925
+  },
+  "history": [
+    {
+      "step": 420,
+      "epoch": 0.25,
+      "train_loss": 0.462038677079337,
+      "val_pr_auc": 0.3091574593540396,
+      "val_roc_auc": 0.8144599588882544,
+      "elapsed_min": 1.26
+    },
+    {
+      "step": 840,
+      "epoch": 0.5,
+      "train_loss": 0.4432306805980347,
+      "val_pr_auc": 0.3036542182744484,
+      "val_roc_auc": 0.8166783859682542,
+      "elapsed_min": 2.6
+    },
+    {
+      "step": 1259,
+      "epoch": 0.75,
+      "train_loss": 0.41205609759631473,
+      "val_pr_auc": 0.31401237808143345,
+      "val_roc_auc": 0.8179124321301554,
+      "elapsed_min": 3.83
+    },
+    {
+      "step": 1679,
+      "epoch": 1.0,
+      "train_loss": 0.4287951085450394,
+      "val_pr_auc": 0.31517409634274934,
+      "val_roc_auc": 0.819589463176953,
+      "elapsed_min": 5.12
+    },
+    {
+      "step": 2099,
+      "epoch": 1.25,
+      "train_loss": 0.4055969448405362,
+      "val_pr_auc": 0.31866416383354834,
+      "val_roc_auc": 0.8162897596026479,
+      "elapsed_min": 6.5
+    },
+    {
+      "step": 2518,
+      "epoch": 1.5,
+      "train_loss": 0.3912316946432812,
+      "val_pr_auc": 0.3148127654661988,
+      "val_roc_auc": 0.8179231421729894,
+      "elapsed_min": 7.77
+    },
+    {
+      "step": 2938,
+      "epoch": 1.75,
+      "train_loss": 0.40095176494547297,
+      "val_pr_auc": 0.3160493133723785,
+      "val_roc_auc": 0.8186310153814402,
+      "elapsed_min": 9.03
+    },
+    {
+      "step": 3358,
+      "epoch": 2.0,
+      "train_loss": 0.3962879450814355,
+      "val_pr_auc": 0.3159143001510076,
+      "val_roc_auc": 0.8174236096091042,
+      "elapsed_min": 10.3
+    }
+  ],
+  "best_step": 2099,
+  "val": {
+    "n": 16000,
+    "prevalence": 0.0618125,
+    "pr_auc": 0.31866416383354834,
+    "roc_auc": 0.8162897596026479,
+    "macro_f1": 0.6647766684153403,
+    "threshold": 0.6073112110265416,
+    "precision_helpful": 0.37422680412371134,
+    "recall_helpful": 0.36703741152679475,
+    "confusion_matrix": [
+      [
+        14404,
+        607
+      ],
+      [
+        626,
+        363
+      ]
+    ],
+    "per_category": {
+      "Cell_Phones_and_Accessories": {
+        "n": 4000,
+        "prevalence": 0.03825,
+        "pr_auc": 0.2520980451902349,
+        "roc_auc": 0.8087143704202068,
+        "macro_f1": 0.6334128641017994
+      },
+      "Home_and_Kitchen": {
+        "n": 4000,
+        "prevalence": 0.07275,
+        "pr_auc": 0.3397825880835765,
+        "roc_auc": 0.8026746494780505,
+        "macro_f1": 0.6652636152984923
+      },
+      "Office_Products": {
+        "n": 4000,
+        "prevalence": 0.059,
+        "pr_auc": 0.33574913403598006,
+        "roc_auc": 0.8362677641888363,
+        "macro_f1": 0.6823376668623877
+      },
+      "Sports_and_Outdoors": {
+        "n": 4000,
+        "prevalence": 0.07725,
+        "pr_auc": 0.35039527303726326,
+        "roc_auc": 0.8160995125903207,
+        "macro_f1": 0.6644781911973325
+      }
+    }
+  }
+}

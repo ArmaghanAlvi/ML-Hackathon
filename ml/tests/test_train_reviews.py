@@ -1,4 +1,7 @@
-"""Stream B: offline tests for `train_reviews.py` (TICKET-B11). Tiny synthetic splits in tmp_path."""
+"""Stream B: offline tests for `train_reviews.py` (TICKET-B11, B12). Tiny synthetic splits in tmp_path.
+
+The DistilBERT training tests need torch (`.venv-models`). They are skipped in `.venv` and CI, which are torch-free.
+"""
 from __future__ import annotations
 
 import json
@@ -86,15 +89,123 @@ def test_missing_data_fails_clearly(tmp_path, capsys):
     assert "train.parquet" in capsys.readouterr().err
 
 
-def test_distilbert_is_still_a_stub():
-    with pytest.raises(NotImplementedError, match="TODO: Stage 4c"):
-        tr.main(["distilbert"])
-
-
 def test_import_is_light():
     code = ("import sys, ml.src.train_reviews\n"
-            "heavy = [m for m in ('pandas', 'sklearn', 'joblib', 'numpy', 'torch') if m in sys.modules]\n"
+            "heavy = [m for m in ('pandas', 'sklearn', 'joblib', 'numpy', 'torch', 'transformers') if m in sys.modules]\n"
             "assert not heavy, heavy\n")
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
     result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+# distilbert: data selection and run size (no torch needed) ------------------------------------------------------------
+
+def test_stack_set_is_about_a_tenth_of_products_and_disjoint():
+    products = [f"B{i:06d}" for i in range(20_000)]
+    df = pd.DataFrame({"parent_asin": products * 2})  # two reviews per product
+    pool, stack = tr.split_stack(df)
+    assert 0.09 < stack["parent_asin"].nunique() / len(products) < 0.11
+    assert not set(pool["parent_asin"]) & set(stack["parent_asin"])
+    assert len(pool) + len(stack) == len(df)
+    assert stack.equals(tr.split_stack(df)[1])
+
+
+def test_stratified_subset_keeps_the_mix():
+    df = pd.DataFrame([{"category": c, "label": int(i % 4 == 0)} for c in "ABCD" for i in range(1000)])
+    for n in (1000, 1003, 2222):
+        sub = tr.stratified_subset(df, n)
+        assert len(sub) == n
+        for (_, label), size in sub.groupby(["category", "label"]).size().items():
+            assert abs(size - n / 4 * (0.25 if label else 0.75)) <= 1
+    assert len(tr.stratified_subset(df, 10_000)) == len(df)
+
+
+def test_run_size_rule():
+    pool = 54_000
+    assert tr.choose_run_size(100, 1, pool) == {"epochs": 2, "n_finetune": pool}   # 2 x (9 + 4) min
+    assert tr.choose_run_size(20, 1, pool) == {"epochs": 1, "n_finetune": pool}    # 45 + 4 min; 2 epochs don't fit
+    assert tr.choose_run_size(10, 1, pool) == {"epochs": 1, "n_finetune": 33_000}  # 56 min x 600 rows/min = 33,600
+    with pytest.raises(ValueError, match="stop and report"):
+        tr.choose_run_size(4, 1, pool)                                             # 13,440 rows
+
+
+def test_batches_cover_every_row_once():
+    lengths = [random.Random(i).randint(3, 50) for i in range(1003)]
+    batches = tr.make_batches(lengths, 4, seed=0)
+    assert sorted(i for b in batches for i in b) == list(range(1003))
+    assert len(batches) == 251 and batches == tr.make_batches(lengths, 4, seed=0)
+
+
+# distilbert: training (torch only) ------------------------------------------------------------------------------------
+
+@pytest.fixture
+def bert(tmp_path):
+    """Returns run(out, *flags) -> exit code. The model is a tiny random DistilBERT built here, not downloaded."""
+    pytest.importorskip("torch", reason="torch is only installed in .venv-models")
+    from transformers import BertTokenizer, DistilBertConfig, DistilBertForSequenceClassification
+
+    tokens = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", *dict.fromkeys(FILLER), "durability", "okay"]
+    BertTokenizer(vocab={t: i for i, t in enumerate(tokens)}).save_pretrained(tmp_path / "tiny")
+    DistilBertForSequenceClassification(DistilBertConfig(
+        vocab_size=len(tokens), dim=16, hidden_dim=32, n_layers=1, n_heads=2, max_position_embeddings=32,
+    )).save_pretrained(tmp_path / "tiny")
+    data = tmp_path / "data"
+    data.mkdir()
+    make_split(40, seed=1).to_parquet(data / "train.parquet", index=False)
+    make_split(40, seed=2).to_parquet(data / "val.parquet", index=False)
+    (data / "test.parquet").write_bytes(b"not a parquet file")  # reading it would crash
+
+    def run(out: str, *flags: str) -> int:
+        return tr.main(["distilbert", "--data-dir", str(data), "--out-dir", str(tmp_path / out), "--metrics-out",
+                        str(tmp_path / f"{out}.json"), "--model-name", str(tmp_path / "tiny"), "--max-length", "16",
+                        "--batch-size", "8", "--n-finetune", "16", "--evals-per-epoch", "2", "--device", "cpu", *flags])
+
+    return run
+
+
+def test_distilbert_trains_and_writes_outputs(bert, tmp_path, capsys):
+    assert bert("run") == 0
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("DONE best_step=")
+    out = tmp_path / "run"
+    assert (out / "best" / "config.json").is_file() and (out / "last" / "state.pt").is_file()
+    train = pd.read_parquet(tmp_path / "data" / "train.parquet")
+    stack = pd.read_parquet(out / "stack_preds.parquet")
+    assert 0 < len(stack) == sum(map(tr.in_stack_set, train["parent_asin"]))
+    for preds, n in ((stack, len(stack)), (pd.read_parquet(out / "val_preds.parquet"), 40)):
+        assert list(preds.columns) == ["parent_asin", "category", "label", "word_count", "logit", "prob"]
+        assert len(preds) == n and preds["prob"].between(0, 1).all()
+    report = json.loads((tmp_path / "run.json").read_text())
+    assert report["test_used"] is False
+    assert [h["step"] for h in report["history"]] == [1, 2]
+    assert report["val"]["pr_auc"] == pytest.approx(max(h["val_pr_auc"] for h in report["history"]))
+    assert bert("run") == 1  # a finished run isn't silently overwritten
+
+
+def test_resumed_run_matches_an_uninterrupted_one(bert, tmp_path, monkeypatch, capsys):
+    assert bert("full") == 0
+    save = tr._save_checkpoint
+
+    def save_then_crash(folder, *args):
+        save(folder, *args)
+        if folder.name == "last":
+            raise RuntimeError("power cut")
+
+    monkeypatch.setattr(tr, "_save_checkpoint", save_then_crash)
+    assert bert("cut") == 1
+    assert capsys.readouterr().out.strip().splitlines()[-1] == "FAILED RuntimeError: power cut"
+    monkeypatch.setattr(tr, "_save_checkpoint", save)
+    assert bert("cut", "--resume", "--lr", "0.1") == 1  # different flags are refused
+    assert bert("cut", "--resume") == 0
+
+    full, cut = (json.loads((tmp_path / f"{name}.json").read_text()) for name in ("full", "cut"))
+    assert [h["step"] for h in cut["history"]] == [1, 2]
+    assert [h["train_loss"] for h in cut["history"]] == pytest.approx([h["train_loss"] for h in full["history"]])
+    a, b = (pd.read_parquet(tmp_path / name / "val_preds.parquet")["logit"] for name in ("full", "cut"))
+    assert a.tolist() == pytest.approx(b.tolist(), abs=1e-5)
+
+
+def test_benchmark_saves_nothing(bert, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tr, "BENCHMARK_WARMUP_STEPS", 1)
+    assert bert("bench", "--benchmark-steps", "1") == 0
+    assert "samples_per_sec=" in capsys.readouterr().out
+    assert not (tmp_path / "bench").exists() and not (tmp_path / "bench.json").exists()

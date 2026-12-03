@@ -29,3 +29,12 @@ Dated entries: decisions, data findings, and **every test-set run** (date, model
 - 2026-11-26: Evaluation plan choices (before any results): primary real-photo metric NDCG@3 (identical=2, similar=1), Hit@1 and P@3 secondary; demo objects always in test; classification baseline = zero-shot SigLIP with calibration-tuned cutoffs. Checked NDCG example: 0.6013 ✓.
 - 2026-11-27: Guidelines v1 written. Reviewed all judgment calls; kept the defaults. Considered color variant = similar and rejected it: matcher positives are same parent_asin (variants mixed in the data), so it would count correct matches as errors and conflict with the size/multipack rules. Sign-off requested from A.
 - 2026-11-27: Stage 1a done. All five categories scanned with completed=True (Office 12.8M, Home & Kitchen 67.4M, Sports 19.6M, Cell Phones 20.8M, Electronics 43.9M rows; ~36–60k rows/s). Decision: window 2015-01 … 2021-12, threshold ≥3, prevalence 6.5% overall; length AP 0.33 (stub 0.28). Details in notebook 06 "Decision". Scan bugs fixed: EOF crash (B03b), negative votes counted separately.
+- 2026-12-02 22:10 EST (before any DistilBERT result): Review-model ship rule pre-registered (TICKET-B12).
+  Candidates, all scored on pooled val PR-AUC: length_lr (logistic regression on log1p(word_count), fit on train),
+  tfidf_lr (B11), distilbert (best checkpoint), distilbert_len (logistic regression on [distilbert logit,
+  log1p(word_count)], fit on the stack set: 10% of train products held out from fine-tuning).
+  Rule: the highest val PR-AUC wins, but a text model (tfidf_lr, distilbert, distilbert_len) ships only if the
+  paired bootstrap (val products, 1,000 resamples, seed 0) 95% interval of [its PR-AUC − length_lr PR-AUC]
+  excludes 0. Otherwise length_lr ships (calibrated probabilities, same ranking as raw length).
+  Ties (difference interval includes 0 between two text models) go to the simpler model.
+  Test is opened once, in B15, after this choice is made.
