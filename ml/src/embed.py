@@ -28,7 +28,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+@cache
 def load_resnet50():
+    """Load the ResNet-50 model and transforms on demand and reuse them."""
     from torch import nn
     from torchvision.models import ResNet50_Weights, resnet50
 
