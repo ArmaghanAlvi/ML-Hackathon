@@ -63,7 +63,8 @@ DENY_GLOBS = [
     "*.h5", "*.pkl", "*.mp4", "*.mov", "*.zip", "*.tar", "*.tar.gz", "*.tgz", "*.7z",
 ]
 # Explicit exceptions to DENY_GLOBS (templates and placeholders that are meant to be shared).
-ALLOW_GLOBS = ["*.env.example", ".env.example", "*/.gitkeep", ".gitkeep", "labeling/queries/manifest.csv"]
+ALLOW_GLOBS = ["*.env.example", ".env.example", "*/.gitkeep", ".gitkeep", "labeling/queries/manifest.csv",
+               "labeling/queries/shot_list.csv", "labeling/queries/photo_meta.csv", "labeling/queries/split_lock.json"]
 
 # Env-style assignment of a secret-named key (KEY=value or KEY: value, value 8+ token-like chars,
 # then end of line / whitespace / comment). Upper-case keys only, so ordinary code doesn't match.

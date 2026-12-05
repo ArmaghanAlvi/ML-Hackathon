@@ -30,6 +30,8 @@ labeling/lens_cache/images/
 labeling/queries/raw/
 # Stream B: prepared photos (the repo is public; shared as a zip, never committed)
 labeling/queries/images/
+# Stream B: photo/candidate image zips (collect_candidates.py --zip); the repo is public
+*.zip
 
 # --- Backend response cache (raw SerpApi JSON) ---
 backend/app/cache/*.json
