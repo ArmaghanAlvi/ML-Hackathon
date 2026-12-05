@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     MAX_LENS_CANDIDATES: int = 20
     MAX_SHOPPING_CANDIDATES: int = 10
 
+    # Reviews (Stage 7e). Fixed server settings, not user controls. Off by default to protect quota:
+    # turn on for demo caching. Each fetched product page costs 1 search (cached afterwards).
+    REVIEWS_ENABLED: bool = False
+    REVIEWS_TOP_N: int = 3               # products per search that get reviews (top 2-3 only)
+    REVIEWS_BUDGET: int = 20             # max real product-page searches ever (decisions.md budget)
+    REVIEWS_PER_CARD: int = 3            # most helpful reviews shown on a card (top_reviews)
+
     # Detection (Stage 4c); the CP1 decision goes in docs/decisions.md
     DETECTOR: str = "none"               # "none" = whole image / user box, "yolo" = ultralytics
     DETECTOR_WEIGHTS: str = "yolo26n.pt"
