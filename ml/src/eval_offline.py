@@ -120,7 +120,9 @@ def write_figures_and_pair_metrics(
 
     left, right = np.triu_indices(len(products), k=1)
     labels = products[left] == products[right]
-    scores = (embeddings @ embeddings.T)[left, right].clip(0.0, 1.0)
+    cosine = (embeddings @ embeddings.T)[left, right]
+    # Apply the same C2 score mapping as Matcher._score_siglip before using its cutoffs.
+    scores = ((cosine + 1) / 2).clip(0.0, 1.0)
     precision, recall_curve, _ = precision_recall_curve(labels, scores)
     fpr, tpr, _ = roc_curve(labels, scores)
     metrics = {
