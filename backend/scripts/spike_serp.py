@@ -45,9 +45,22 @@ def _coverage(items: list[dict], *fields: str) -> dict[str, str]:
     return out
 
 
+def _condition_coverage(items: list[dict], field: str) -> dict[str, str]:
+    """How often a structured condition field is present, and how often condition.py fills it
+    (field or title keywords). Answers the 1a question "how often is condition data present?"."""
+    from backend.app.services.condition import infer_condition
+
+    n = len(items)
+    structured = sum(1 for it in items if it.get(field))
+    inferred = [infer_condition(it.get(field), it.get("title")) for it in items]
+    counts = {c: inferred.count(c) for c in ("new", "used", "refurbished")}
+    return {"structured_field": f"{structured}/{n}", "filled": f"{sum(counts.values())}/{n}",
+            **{k: v for k, v in counts.items() if v}}
+
+
 def run_one(label: str, *, image_url: str | None, image_bytes: bytes | None,
             refinement: str | None, shopping: bool) -> dict:
-    from backend.app.services import serp
+    from backend.app.services import pipeline, serp
 
     row: dict = {"image": label}
     meta: dict = {}
@@ -58,13 +71,12 @@ def run_one(label: str, *, image_url: str | None, image_bytes: bytes | None,
     vm = lens.get("visual_matches") or []
     row["lens_results"] = len(vm)
     row["lens_coverage"] = _coverage(vm, "price", "rating", "reviews", "image", "thumbnail")
+    row["lens_condition"] = _condition_coverage(vm, "condition")
     row["lens_top_titles"] = [m.get("title") for m in vm[:3]]
     row["searches_used"] = 0 if meta.get("cached") else 1
 
-    if shopping and vm:
-        q = vm[0].get("title", "")
-        if refinement:
-            q = f"{q} {refinement}"
+    q = pipeline.shopping_query(lens, refinement)  # exactly the query the app sends
+    if shopping and q:
         meta = {}
         t0 = time.perf_counter()
         shop = serp.shopping_search(q, meta=meta)
@@ -74,6 +86,7 @@ def run_one(label: str, *, image_url: str | None, image_bytes: bytes | None,
         row["shopping_query"] = q
         row["shopping_results"] = len(sr)
         row["shopping_coverage"] = _coverage(sr, "extracted_price", "rating", "reviews", "thumbnail")
+        row["shopping_condition"] = _condition_coverage(sr, "second_hand_condition")
         row["searches_used"] += 0 if meta.get("cached") else 1
     return row
 
