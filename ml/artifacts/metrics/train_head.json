@@ -1,0 +1,29 @@
+{
+  "validation_split": "ml/data/splits_full/val.parquet",
+  "training_triplets": 7000,
+  "negative_mining": "highest SigLIP 2 cosine similarity among images from other training products",
+  "validation_metrics": {
+    "resnet50": {
+      "recall_at_1": 0.388,
+      "recall_at_5": 0.5153333333333333,
+      "eligible_queries": 1500
+    },
+    "siglip2_frozen": {
+      "recall_at_1": 0.732,
+      "recall_at_5": 0.8293333333333334,
+      "eligible_queries": 1500
+    },
+    "siglip2_projection_head": {
+      "recall_at_1": 0.5053333333333333,
+      "recall_at_5": 0.648,
+      "eligible_queries": 1500
+    }
+  },
+  "selected_matcher": {
+    "backbone": "google/siglip2-base-patch16-224",
+    "projection_head": false,
+    "reason": "Frozen SigLIP 2 achieved higher Recall@1 and Recall@5 on the full validation split."
+  },
+  "cutoff_calibration": "pending labeled calibration pairs",
+  "held_out_test": "pending cutoff calibration"
+}
