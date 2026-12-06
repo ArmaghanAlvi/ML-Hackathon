@@ -4,6 +4,7 @@
 //                 "false" → POST /api/search (Vite proxies /api to :8000 in dev).
 import mock from '@shared/mocks/search_response.json'
 import type { SearchRequest, SearchResponse } from '../types/api'
+import { toTextModeResponse } from '../dev/textMode'
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false'
 const MOCK_DELAY_MS = 800
@@ -11,7 +12,10 @@ const MOCK_DELAY_MS = 800
 export async function search(req: SearchRequest): Promise<SearchResponse> {
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
-    return mock as SearchResponse
+    const mockResponse = mock as SearchResponse
+    return req.image_base64 || req.image_url?.trim()
+      ? mockResponse
+      : toTextModeResponse(mockResponse)
   }
   const res = await fetch('/api/search', {
     method: 'POST',

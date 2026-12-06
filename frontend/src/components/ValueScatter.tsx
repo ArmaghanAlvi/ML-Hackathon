@@ -21,7 +21,9 @@ export default function ValueScatter({ response }: { response: SearchResponse })
   const [weight, setWeight] = useState(0.5)
   const eligible = response.candidates.filter(
     (candidate) =>
-      (candidate.match_label === 'identical' || candidate.match_label === 'similar') &&
+      (response.mode === 'text' ||
+        candidate.match_label === 'identical' ||
+        candidate.match_label === 'similar') &&
       candidate.currency === 'USD' &&
       candidate.price != null &&
       candidate.price > 0 &&

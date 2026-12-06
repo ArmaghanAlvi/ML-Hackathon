@@ -110,4 +110,11 @@ describe('candidate filters and ranking', () => {
     expect(filterAndRankCandidates([textCandidate], filters()).ranking.top_cheapest)
       .toEqual(['text-result'])
   })
+
+  it('does not drop null-labeled candidates when identical-only state is active', () => {
+    const textCandidate = candidate({ id: 'text-result', match_label: null, match_score: null })
+
+    expect(filterAndRankCandidates([textCandidate], filters({ identicalOnly: true })).candidates)
+      .toEqual([textCandidate])
+  })
 })

@@ -57,10 +57,10 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   // Sample stand-ins (extra "none" products, suggestion chips) only in mock mode, never in live results.
   const response: DevSearchResponse | null = result
     ? USE_MOCKS
-      ? mergeStandIns(result.response)
+      ? result.response.mode === 'text' ? result.response : mergeStandIns(result.response)
       : result.response
     : null
-  const queryId = response?.query_id ?? null
+  const queryId = response ? `${response.query_id}:${response.mode}` : null
   const currentItemState = itemState.queryId === queryId
     ? itemState
     : {
@@ -69,6 +69,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
         visibleCount: 10,
       }
   const { filters, visibleCount } = currentItemState
+  const isTextMode = response?.mode === 'text'
   const imageSrc = result?.imageSrc ?? null
   const suggestions = response?.suggestions ?? []
   const sellerOptions = getSellerOptions(response?.candidates ?? [])
@@ -123,15 +124,22 @@ export default function Results({ value, onChange, onSearch, result, loading, er
       {error && <p className="text-sm text-red-600">{error}</p>}
       {response ? (
         <>
+          {isTextMode && (
+            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+              Text search, not visually verified
+            </p>
+          )}
           <PipelineAnimation timings={response.timings_ms} cached={response.cached} />
-          <DetectionOverlay
-            imageSrc={imageSrc}
-            detections={response.detections}
-            selected={value.request.box ?? null}
-            onSelectionChange={(box) =>
-              onChange((current) => ({ ...current, request: { ...current.request, box } }))
-            }
-          />
+          {!isTextMode && (
+            <DetectionOverlay
+              imageSrc={imageSrc}
+              detections={response.detections}
+              selected={value.request.box ?? null}
+              onSelectionChange={(box) =>
+                onChange((current) => ({ ...current, request: { ...current.request, box } }))
+              }
+            />
+          )}
           {filteredResponse && <TopThreeList response={filteredResponse} />}
           <section className="space-y-4">
             <div role="tablist" aria-label="Product results" className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
@@ -178,7 +186,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                       >
                         <option value="price">Price: low to high</option>
                         <option value="adjusted_rating">Adjusted rating: high to low</option>
-                        <option value="match_score">Match score: high to low</option>
+                        {!isTextMode && <option value="match_score">Match score: high to low</option>}
                       </select>
                     </label>
                     <label className="space-y-1 text-sm">
@@ -267,15 +275,17 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                         </select>
                       </label>
                     )}
-                    <label className="flex items-center gap-2 self-end pb-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={filters.identicalOnly}
-                        onChange={(event) => updateFilters({ identicalOnly: event.currentTarget.checked })}
-                        className="h-4 w-4"
-                      />
-                      <span>Identical items only</span>
-                    </label>
+                    {!isTextMode && (
+                      <label className="flex items-center gap-2 self-end pb-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={filters.identicalOnly}
+                          onChange={(event) => updateFilters({ identicalOnly: event.currentTarget.checked })}
+                          className="h-4 w-4"
+                        />
+                        <span>Identical items only</span>
+                      </label>
+                    )}
                     <button
                       type="button"
                       onClick={() => updateFilters({ ...DEFAULT_CANDIDATE_FILTERS })}

@@ -105,7 +105,7 @@ export function filterAndRankCandidates(
     (filters.minReviewCount == null ||
       (candidate.review_count != null && candidate.review_count >= filters.minReviewCount)) &&
     (filters.condition == null || candidate.condition === filters.condition) &&
-    (!filters.identicalOnly || candidate.match_label === 'identical'),
+    (!filters.identicalOnly || candidate.match_label == null || candidate.match_label === 'identical'),
   )
 
   const ranking = topKLists(rankInputs(filtered))
