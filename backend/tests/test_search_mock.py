@@ -20,19 +20,29 @@ def test_mock_mode_returns_the_mock_for_text_only(client):
     assert body.mode == "image" and len(body.candidates) == 8
 
 
-def test_live_mode_text_only_is_501(client, monkeypatch):
-    from backend.app.services import pipeline
+def test_live_mode_text_only_runs_text_search(client, monkeypatch):
+    from backend.app.services import serp
+    from backend.tests.fakes import FakeSerp
 
     monkeypatch.setenv("USE_MOCK_RESPONSE", "false")
+    monkeypatch.setenv("SERPAPI_KEY", "test-key")
     get_settings.cache_clear()
-
-    def must_not_run(req):
-        raise AssertionError("text-only requests must not reach the image pipeline")
-
-    monkeypatch.setattr(pipeline, "run_search", must_not_run)
+    fake = FakeSerp()
+    monkeypatch.setattr(serp, "_http_get", fake.get)
     r = client.post("/api/search", json={"text": "insulated water bottle"})
-    assert r.status_code == 501
-    assert r.json()["detail"] == {"code": "not_implemented", "message": "text-only search ships in Stage 4j"}
+    assert r.status_code == 200, r.text
+    body = SearchResponse.model_validate(r.json())
+    assert body.mode == "text" and body.candidates
+    assert all(c.match_label is None for c in body.candidates)
+    assert fake.engines() == ["google_shopping"]
+
+
+def test_live_mode_text_only_cache_miss_is_503(client, monkeypatch):
+    monkeypatch.setenv("USE_MOCK_RESPONSE", "false")
+    monkeypatch.setenv("DEMO_CACHED", "true")
+    get_settings.cache_clear()
+    r = client.post("/api/search", json={"text": "never searched"})
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "cache_miss"
 
 
 def test_live_mode_runs_the_pipeline(client, monkeypatch):

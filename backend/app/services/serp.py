@@ -11,6 +11,7 @@ Rules (see CLAUDE.md quota rule):
 - Tests must never reach this network path (they patch _http_get / _http_upload).
 
 Cache keys (contract C4: sha256(image_bytes + engine + text)):
+- Product page (reviews, 7e): empty image bytes, engine "google_immersive_product", text = page token.
 - Lens, upload flow: the image bytes you pass in (before any re-encoding), engine "google_lens".
 - Lens, URL flow:    the URL's UTF-8 bytes stand in for the image bytes.
 - Shopping:          empty image bytes, engine "google_shopping", text = the full query string.
@@ -23,6 +24,7 @@ result, so it costs only 1 Shopping search.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +37,7 @@ SEARCH_URL = "https://serpapi.com/search.json"
 UPLOAD_URL = "https://serpapi.com/image"
 ENGINE_LENS = "google_lens"
 ENGINE_SHOPPING = "google_shopping"
+ENGINE_PRODUCT = "google_immersive_product"  # product page: rating breakdown + user_reviews
 UPLOAD_MAX_BYTES = 450_000  # SerpApi limit is 500 KB; keep a margin
 
 # SerpApi puts these in the "error" field when a search simply had no results. That is a
@@ -104,6 +107,9 @@ def _quota_log_path() -> Path:
     return Path(get_settings().CACHE_DIR) / "quota_log.jsonl"
 
 
+_LOG_LOCK = threading.Lock()  # review fetches run in parallel threads
+
+
 def _log_call(engine: str, key: str, ok: bool, latency_ms: float, note: str = "") -> None:
     p = _quota_log_path()
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -116,7 +122,7 @@ def _log_call(engine: str, key: str, ok: bool, latency_ms: float, note: str = ""
     }
     if note:
         row["note"] = note
-    with p.open("a", encoding="utf-8") as f:
+    with _LOG_LOCK, p.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
 
 
@@ -236,3 +242,17 @@ def shopping_search(query: str, *, meta: dict | None = None) -> dict[str, Any]:
     s = get_settings()
     key = cache.cache_key(b"", ENGINE_SHOPPING, query)
     return _cached_search(key, ENGINE_SHOPPING, {"q": query, "gl": s.SERP_GL, "hl": s.SERP_HL}, meta)
+
+
+def product_search(page_token: str, *, meta: dict | None = None) -> dict[str, Any]:
+    """Google Immersive Product page for one Shopping result (1 search). Raw SerpApi JSON (cached, C4).
+
+    `page_token` is the Shopping result's `immersive_product_page_token`; it already encodes the
+    country and language. Reviews are in product_results.user_reviews (one page, no pagination).
+    Cache key: empty image bytes, engine "google_immersive_product", text = the page token.
+    """
+    page_token = (page_token or "").strip()
+    if not page_token:
+        raise ValueError("empty page_token")
+    key = cache.cache_key(b"", ENGINE_PRODUCT, page_token)
+    return _cached_search(key, ENGINE_PRODUCT, {"page_token": page_token}, meta)
