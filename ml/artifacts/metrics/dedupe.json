@@ -1,0 +1,7 @@
+{
+  "images": 10000,
+  "groups": 9916,
+  "duplicate_groups": 74,
+  "images_in_duplicate_groups": 158,
+  "hamming_cutoff": 4
+}

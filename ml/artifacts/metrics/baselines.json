@@ -1,12 +1,12 @@
 {
   "resnet50": {
-    "recall_at_1": 0.7368421052631579,
-    "recall_at_5": 0.7894736842105263,
-    "eligible_queries": 38
+    "recall_at_1": 0.388,
+    "recall_at_5": 0.5153333333333333,
+    "eligible_queries": 1500
   },
   "siglip2": {
-    "recall_at_1": 0.868421052631579,
-    "recall_at_5": 0.9473684210526315,
-    "eligible_queries": 38
+    "recall_at_1": 0.732,
+    "recall_at_5": 0.8293333333333334,
+    "eligible_queries": 1500
   }
 }
