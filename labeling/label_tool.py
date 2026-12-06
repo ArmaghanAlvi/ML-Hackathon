@@ -31,6 +31,8 @@ from labeling.collect_candidates import image_file, parse_box  # noqa: E402
 from labeling.prepare_queries import read_csv, write_csv  # noqa: E402
 
 MIN_BOX = 0.02
+EDGE_STEP = 0.0025
+WHOLE_IMAGE = "0.0000;0.0000;1.0000;1.0000"
 LABEL_BUTTONS = (("Identical", "identical", "1"), ("Similar", "similar", "2"), ("None", "none", "3"),
                  ("Unsure", "unsure", "0"))
 PHASE_NAMES = {"warmup": "Warm-up", "main": "Main", "overlap": "More items"}  # neutral, so nobody tries harder on it
@@ -72,8 +74,14 @@ def show_photo(photo: Path, box_text: str) -> tuple[bytes, bytes]:
     return photo_views(str(photo), photo.stat().st_mtime, box_text, get_settings().CROP_PADDING)
 
 
-def drag_to_box(drag: dict) -> str:
-    """A drag on the displayed image -> `x;y;w;h`, normalized by the size it was displayed at."""
+def drag_to_box(drag: dict) -> str | None:
+    """A drag on the displayed image -> `x;y;w;h`, normalized by the size it was displayed at.
+
+    None if the drag is narrower or lower than MIN_BOX (a click, or a slip of the mouse): that keeps the current box.
+    """
+    if min(abs(drag["x2"] - drag["x1"]) / drag["width"], abs(drag["y2"] - drag["y1"]) / drag["height"]) < MIN_BOX:
+        return None
+
     def span(a: float, b: float, size: float) -> tuple[float, float]:
         low, high = (min(max(v / size, 0.0), 1.0) for v in sorted((a, b)))
         high = min(max(high, low + MIN_BOX), 1.0)
@@ -83,6 +91,30 @@ def drag_to_box(drag: dict) -> str:
     x, w = span(drag["x1"], drag["x2"], drag["width"])
     y, h = span(drag["y1"], drag["y2"], drag["height"])
     return f"{x:.4f};{y:.4f};{w:.4f};{h:.4f}"
+
+
+def box_to_edges(text: str) -> tuple[float, float, float, float]:
+    """`x;y;w;h` -> (left, right, top, bottom). Empty = the whole image."""
+    box = parse_box(text)
+    if box is None:
+        return 0.0, 1.0, 0.0, 1.0
+    return box.x, round(box.x + box.w, 4), box.y, round(box.y + box.h, 4)
+
+
+def edges_to_box(left: float, right: float, top: float, bottom: float) -> str:
+    """(left, right, top, bottom) -> `x;y;w;h`, clamped to the image, 4 decimals."""
+    def span(a: float, b: float) -> tuple[float, float]:
+        low, high = (round(min(max(v, 0.0), 1.0), 4) for v in sorted((a, b)))
+        return low, round(high - low, 4)
+
+    x, w = span(left, right)
+    y, h = span(top, bottom)
+    return f"{x:.4f};{y:.4f};{w:.4f};{h:.4f}"
+
+
+def box_too_small(box_text: str) -> bool:
+    box = parse_box(box_text)
+    return box is not None and min(box.w, box.h) < MIN_BOX
 
 
 def is_locked(labeling: Path, photo_id: str) -> bool:
@@ -137,19 +169,47 @@ def boxes_mode(labeling: Path) -> None:
         left.image(view)
         left.info("Lens already searched this crop; changing the box would make the labels and the evaluation mismatch.")
     else:
-        key = f"drag-{row['photo_id']}"
+        photo_id = row["photo_id"]
+        key, x_key, y_key, seen_key = (f"{name}-{photo_id}" for name in ("drag", "edges-x", "edges-y", "drag-seen"))
+        saved_text = row["query_box"] or WHOLE_IMAGE
+
+        def set_edges(box_text: str, on_grid: bool = False) -> None:
+            edges = box_to_edges(box_text)
+            if on_grid:  # else the slider snaps both handles as soon as one is nudged
+                edges = tuple(round(round(v / EDGE_STEP) * EDGE_STEP, 4) for v in edges)
+            state[x_key], state[y_key] = edges[:2], edges[2:]
+
+        # Everything here runs before the sliders exist in this run, as Streamlit requires.
+        if x_key not in state or y_key not in state:
+            set_edges(saved_text)
         drag = state.get(key)
-        box_text = drag_to_box(drag) if drag else row["query_box"] or "0.0000;0.0000;1.0000;1.0000"
+        if drag and drag != state.get(seen_key):  # the component returns the same drag on every rerun: apply it once
+            state[seen_key] = drag
+            dragged = drag_to_box(drag)
+            if dragged is not None:
+                set_edges(dragged, on_grid=True)
+        box_text = edges_to_box(*state[x_key], *state[y_key])
         view, crop = show_photo(photo, box_text)
         with left:
-            st.caption("Drag a rectangle around the object, then save.")
+            st.caption("Drag a rectangle, then fine-tune the edges with the sliders (arrow keys nudge a focused handle). "
+                       "The right side shows exactly what Lens will search.")
             image_coordinates.streamlit_image_coordinates(
                 Image.open(io.BytesIO(view)), width="stretch", key=key, click_and_drag=True, cursor="crosshair",
                 image_format="JPEG")
-            # No shortcut: after a drag the keyboard belongs to the image component, so a key would do nothing.
-            saved = box_text == row["query_box"]
-            st.button("Box saved" if saved else "Save box", key="save-box", type="primary", disabled=saved,
-                      on_click=save_box, args=(labeling, row["photo_id"], box_text))
+            st.slider("Left / right edge", 0.0, 1.0, step=EDGE_STEP, format="percent", key=x_key)
+            st.slider("Top / bottom edge", 0.0, 1.0, step=EDGE_STEP, format="percent", key=y_key)
+            # No shortcuts: after a drag the keyboard belongs to the image component, so a key would do nothing.
+            # Compared in the slider's own rounding, so a saved box always reads as saved.
+            saved = bool(row["query_box"]) and box_text == edges_to_box(*box_to_edges(row["query_box"]))
+            too_small = box_too_small(box_text)
+            save, back = st.columns(2)
+            save.button("Box saved" if saved else "Save box", key="save-box", type="primary", disabled=saved or too_small,
+                        on_click=save_box, args=(labeling, photo_id, box_text), width="stretch")
+            back.button("Back to saved box", key="back-to-saved", disabled=box_text == edges_to_box(*box_to_edges(saved_text)),
+                        on_click=set_edges,
+                        args=(saved_text,), width="stretch")
+            if too_small:
+                st.caption(f"The box must be at least {MIN_BOX:.0%} of the width and of the height to be saved.")
     right.caption("What Lens will search (with padding)")
     right.image(crop)
 

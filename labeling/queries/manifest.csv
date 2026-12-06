@@ -1,1 +1,35 @@
 photo_id,object_id,filename,description,category,split,query_box,is_demo_object
+ab_wheel_01,ab_wheel,images/ab_wheel_01.jpg,Vinsguir ab roller wheel,Sports_and_Outdoors,calibration,0.2950;0.1075;0.4725;0.6475,false
+ab_wheel_02,ab_wheel,images/ab_wheel_02.jpg,Vinsguir ab roller wheel,Sports_and_Outdoors,calibration,0.0975;0.3025;0.8675;0.3900,false
+cuisinart_knife_01,cuisinart_knife,images/cuisinart_knife_01.jpg,Cuisinart 8 inch chef's knife,Home_and_Kitchen,calibration,0.0975;0.0200;0.7050;0.9525,false
+cuisinart_knife_02,cuisinart_knife,images/cuisinart_knife_02.jpg,Cuisinart 8 inch chef's knife,Home_and_Kitchen,calibration,0.1425;0.0500;0.6225;0.9200,false
+dumbbell_01,dumbbell,images/dumbbell_01.jpg,"Dumbbell, 20 lb, black rubber with metal handle, unknown brand",Sports_and_Outdoors,test,0.1050;0.3350;0.8600;0.3275,false
+dumbbell_02,dumbbell,images/dumbbell_02.jpg,"Dumbbell, 20 lb, black rubber with metal handle, unknown brand",Sports_and_Outdoors,test,0.0850;0.3325;0.8500;0.3225,false
+farberware_measuring_cups_01,farberware_measuring_cups,images/farberware_measuring_cups_01.jpg,"Farberware plastic measuring cups, set of 4 (1, 1/2, 1/3, 1/4 cup)",Home_and_Kitchen,test,0.1700;0.1950;0.7225;0.6375,false
+farberware_measuring_cups_02,farberware_measuring_cups,images/farberware_measuring_cups_02.jpg,"Farberware plastic measuring cups, set of 4 (1, 1/2, 1/3, 1/4 cup)",Home_and_Kitchen,test,0.1500;0.1500;0.7550;0.6725,false
+farberware_spatula_01,farberware_spatula,images/farberware_spatula_01.jpg,"Farberware metal spatula, black plastic handle",Home_and_Kitchen,calibration,0.2725;0.0250;0.5925;0.9600,false
+farberware_spatula_02,farberware_spatula,images/farberware_spatula_02.jpg,"Farberware metal spatula, black plastic handle",Home_and_Kitchen,calibration,0.0400;0.0425;0.8500;0.9450,false
+foam_roller_01,foam_roller,images/foam_roller_01.jpg,"The Original Body Roller foam roller, about 18 inch",Sports_and_Outdoors,test,0.0600;0.3700;0.9025;0.4100,false
+foam_roller_02,foam_roller,images/foam_roller_02.jpg,"The Original Body Roller foam roller, about 18 inch",Sports_and_Outdoors,test,0.0600;0.2800;0.9050;0.5400,false
+iphone17_case_01,iphone17_case,images/iphone17_case_01.jpg,"iPhone 17 case, MagSafe, black plastic, unknown brand",Cell_Phones_and_Accessories,test,0.2525;0.1500;0.5175;0.7750,true
+iphone17_case_02,iphone17_case,images/iphone17_case_02.jpg,"iPhone 17 case, MagSafe, black plastic, unknown brand",Cell_Phones_and_Accessories,test,0.2225;0.0475;0.5575;0.8500,true
+nutribullet_01,nutribullet,images/nutribullet_01.jpg,"NutriBullet blender, model BN401",Home_and_Kitchen,test,0.2300;0.2100;0.5775;0.6225,false
+nutribullet_02,nutribullet,images/nutribullet_02.jpg,"NutriBullet blender, model BN401",Home_and_Kitchen,test,0.2625;0.1300;0.4550;0.5050,false
+pentel_graphgear_1000_01,pentel_graphgear_1000,images/pentel_graphgear_1000_01.jpg,"Pentel GraphGear 1000 mechanical pencil, 0.5 mm",Office_Products,test,0.1500;0.1850;0.7400;0.7075,true
+pentel_graphgear_1000_02,pentel_graphgear_1000,images/pentel_graphgear_1000_02.jpg,"Pentel GraphGear 1000 mechanical pencil, 0.5 mm",Office_Products,test,0.2800;0.2250;0.5425;0.5525,true
+pentel_hipolymer_eraser_01,pentel_hipolymer_eraser,images/pentel_hipolymer_eraser_01.jpg,"Pentel Hi-Polymer eraser, large (about 2.6 inch)",Office_Products,test,0.1475;0.3700;0.7550;0.2500,true
+pentel_hipolymer_eraser_02,pentel_hipolymer_eraser,images/pentel_hipolymer_eraser_02.jpg,"Pentel Hi-Polymer eraser, large (about 2.6 inch)",Office_Products,test,0.1875;0.3775;0.5525;0.1875,true
+pentel_lead_05_01,pentel_lead_05,images/pentel_lead_05_01.jpg,"Pentel 0.5 mm pencil lead refill, HB, 30 pieces",Office_Products,calibration,0.3725;0.1900;0.2625;0.7025,false
+pentel_lead_05_02,pentel_lead_05,images/pentel_lead_05_02.jpg,"Pentel 0.5 mm pencil lead refill, HB, 30 pieces",Office_Products,calibration,0.3100;0.2225;0.2750;0.5750,false
+pilot_drgrip_05_01,pilot_drgrip_05,images/pilot_drgrip_05_01.jpg,"Pilot Dr. Grip mechanical pencil, 0.5 mm, all black",Office_Products,test,0.2800;0.1775;0.5050;0.6850,false
+pilot_drgrip_05_02,pilot_drgrip_05,images/pilot_drgrip_05_02.jpg,"Pilot Dr. Grip mechanical pencil, 0.5 mm, all black",Office_Products,test,0.0600;0.4050;0.8800;0.1475,false
+silicone_spatula_01,silicone_spatula,images/silicone_spatula_01.jpg,"Silicone spatula, blue-grey, unbranded",Home_and_Kitchen,test,0.0725;0.1725;0.8175;0.6825,false
+silicone_spatula_02,silicone_spatula,images/silicone_spatula_02.jpg,"Silicone spatula, blue-grey, unbranded",Home_and_Kitchen,test,0.1400;0.1825;0.7375;0.5600,false
+ti84_plus_ce_01,ti84_plus_ce,images/ti84_plus_ce_01.jpg,"Texas Instruments TI-84 Plus CE graphing calculator, black (white casing)",Office_Products,test,0.1000;0.0400;0.7800;0.6750,true
+ti84_plus_ce_02,ti84_plus_ce,images/ti84_plus_ce_02.jpg,"Texas Instruments TI-84 Plus CE graphing calculator, black (white casing)",Office_Products,test,0.2175;0.0750;0.5450;0.8700,true
+usbc_charger_iphone_01,usbc_charger_iphone,images/usbc_charger_iphone_01.jpg,"Apple 20W USB-C power adapter, model A2305",Cell_Phones_and_Accessories,test,0.2600;0.2650;0.5475;0.4275,true
+usbc_charger_iphone_02,usbc_charger_iphone,images/usbc_charger_iphone_02.jpg,"Apple 20W USB-C power adapter, model A2305",Cell_Phones_and_Accessories,test,0.3550;0.3925;0.3100;0.2675,true
+usbc_charger_mac_01,usbc_charger_mac,images/usbc_charger_mac_01.jpg,"Apple 70W USB-C power adapter, model A2743",Cell_Phones_and_Accessories,calibration,0.0700;0.1425;0.8600;0.4775,false
+usbc_charger_mac_02,usbc_charger_mac,images/usbc_charger_mac_02.jpg,"Apple 70W USB-C power adapter, model A2743",Cell_Phones_and_Accessories,calibration,0.1250;0.2925;0.8225;0.5125,false
+water_bottle_metal_01,water_bottle_metal,images/water_bottle_metal_01.jpg,"Iron Flask stainless steel water bottle, 40 oz, blue",Sports_and_Outdoors,test,0.3050;0.1175;0.3550;0.7600,true
+water_bottle_metal_02,water_bottle_metal,images/water_bottle_metal_02.jpg,"Iron Flask stainless steel water bottle, 40 oz, blue",Sports_and_Outdoors,test,0.3475;0.1800;0.3425;0.7475,true

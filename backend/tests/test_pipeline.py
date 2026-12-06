@@ -231,3 +231,50 @@ def test_currency_parsing():
     assert pipeline._currency("€") == "EUR"
     assert pipeline._currency(None) == "USD"
     assert pipeline._currency("C$12") == "CAD"
+
+
+# ---------------------------------------------------------------------------
+# Shopping query cleaning (titles taken from the Stage 1a run, 2026-12-05)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("raw, clean", [
+    ("Dept 56 Sandra Magsamen Mug the Simplest Pleasures Are ...", "Dept 56 Sandra Magsamen Mug the Simplest Pleasures Are"),
+    ("Bass Jaxx Radiant Led Wireless Speaker (1 each) Delivery or ...", "Bass Jaxx Radiant Led Wireless Speaker"),
+    ("Amazon.com: Razer DeathAdder V3 Pro Wireless Gaming Mouse ...", "Razer DeathAdder V3 Pro Wireless Gaming Mouse"),
+    ("1200mah Large Battery Mini Portable Handheld Fan …", "1200mah Large Battery Mini Portable Handheld Fan"),
+    ("Hydro Flask 32 oz Wide Mouth - Walmart.com", "Hydro Flask 32 oz Wide Mouth"),
+    ("Stanley Quencher H2.0 | Target", "Stanley Quencher H2.0"),
+    ("Apple AirPods Pro (2nd Gen) – Best Buy", "Apple AirPods Pro (2nd Gen)"),
+    ("T-Shirt - Cotton Crew", "T-Shirt - Cotton Crew"),          # a dash inside a product name stays
+    ("Free Shipping Yeti Rambler 20 oz Tumbler", "Yeti Rambler 20 oz Tumbler"),
+    ("", ""), (None, ""),
+])
+def test_clean_title(raw, clean):
+    assert pipeline.clean_title(raw) == clean
+
+
+def test_clean_title_caps_length():
+    assert len(pipeline.clean_title(" ".join(f"w{i}" for i in range(30))).split()) == pipeline.MAX_QUERY_WORDS
+
+
+def test_shopping_query_uses_top_match_and_skips_articles():
+    lens = {"visual_matches": [
+        {"title": "The Best mouse for gaming and esports Deathadder v3 pro or ..."},   # article
+        {"title": "Amazon.com: Razer DeathAdder V3 Pro Wireless Gaming Mouse ..."},
+        {"title": "Razer DeathAdder V3 Pro Right-Handed", "price": {"extracted_value": 99.99}},
+    ]}
+    assert pipeline.shopping_query(lens, None) == "Razer DeathAdder V3 Pro Wireless Gaming Mouse"
+    assert pipeline.shopping_query(lens, "  white ") == "Razer DeathAdder V3 Pro Wireless Gaming Mouse white"
+    # A priced but more generic #2 does not beat Lens's #1 (1a speaker photo).
+    speaker = {"visual_matches": [
+        {"title": "Bass Jaxx Radiant Led Wireless Speaker (1 each) Delivery or ..."},
+        {"title": "Bluetooth Speaker Radiant Led Light up Wireless Speaker ...", "price": {"extracted_value": 20}},
+    ]}
+    assert pipeline.shopping_query(speaker, None) == "Bass Jaxx Radiant Led Wireless Speaker"
+    only_articles = {"visual_matches": [{"title": "Top 10 mugs of 2026"}]}
+    assert pipeline.shopping_query(only_articles, None) == "Top 10 mugs of 2026"
+
+
+def test_shopping_query_falls_back_to_first_title_then_text():
+    assert pipeline.shopping_query({"visual_matches": [{"title": "Forget-Me-Not Mug"}]}, None) == "Forget-Me-Not Mug"
+    assert pipeline.shopping_query({}, "blue mug") == "blue mug"
+    assert pipeline.shopping_query({}, None) is None

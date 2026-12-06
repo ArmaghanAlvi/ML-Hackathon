@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import time
 from typing import Any
 
@@ -135,12 +136,45 @@ def _dedupe(cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+# Lens titles are page titles, not product names: cut off with "...", prefixed by the site
+# ("Amazon.com: ..."), suffixed by a store ("... | Walmart") or padded with shop boilerplate
+# ("Delivery or Pickup", "(1 each)"). Sending them as-is to Shopping gives worse results.
+_ELLIPSIS = re.compile(r"\s*(?:\.{3,}|…)\s*$")
+_SITE_PREFIX = re.compile(r"^\s*(?:[\w-]+\.)+(?:com|net|org|co|ca|uk|de|in|io|us)\s*[:|\-–—]\s*", re.I)
+_STORE_SUFFIX = re.compile(
+    r"\s+[|\-–—]\s+(?:[^|\-–—]*\.(?:com|net|org|co\.uk|ca)\b[^|\-–—]*|amazon|walmart|target|ebay|best buy|"
+    r"etsy|temu|aliexpress|wayfair|kohl'?s|macy'?s|costco|newegg|home depot|lowe'?s)\s*$", re.I)
+_NOISE = re.compile(
+    r"\((?:\s*1\s*(?:each|ct|count)\s*)\)|\b(?:same day )?delivery or (?:pickup|drive up)\b|"
+    r"\bdelivery or\b|\bfree shipping\b|\bbuy online\b|\bshop now\b|\bon sale\b|\bbest price\b", re.I)
+_ARTICLE = re.compile(r"^\s*(?:the\s+)?(?:best|top\s+\d+)\b|\breview(?:s|ed)?\b|\s+vs\.?\s+|^\s*how\s+to\b|\?\s*$", re.I)
+MAX_QUERY_WORDS = 12
+
+
+def clean_title(title: str | None) -> str:
+    """Turn a Lens page title into a Shopping query: drop the ellipsis, site prefix, store suffix and
+    shop boilerplate, then keep at most MAX_QUERY_WORDS words."""
+    t = " ".join(str(title or "").split())
+    t = _ELLIPSIS.sub("", t)
+    t = _SITE_PREFIX.sub("", t)
+    for _ in range(2):  # "Product | Walmart.com | Free shipping" style chains
+        t = _STORE_SUFFIX.sub("", t)
+    t = _NOISE.sub(" ", t)
+    t = " ".join(t.split()).strip(" -–—|:,;.")
+    words = t.split()
+    return " ".join(words[:MAX_QUERY_WORDS])
+
+
 def shopping_query(lens_raw: dict[str, Any], text: str | None) -> str | None:
-    """Top Lens title (+ the user's refinement text), or the text alone if Lens found nothing."""
-    vm = _items(lens_raw, "visual_matches")
-    title = (vm[0].get("title") or "") if vm else ""
+    """Cleaned title of the top Lens match (+ the user's refinement text), or the text alone if
+    Lens found nothing usable. Lens's #1 is the closest visual match, so it is used unless it is
+    an article ("The Best mouse for gaming...", "X vs Y", "... review"); then the next of the top 3.
+    (Preferring a priced listing was tried on the 1a photos and picked worse, more generic titles.)"""
+    vm = [m for m in _items(lens_raw, "visual_matches") if m.get("title")]
+    best = next((m for m in vm[:3] if not _ARTICLE.search(m["title"])), vm[0] if vm else None)
+    title = clean_title(best.get("title")) if best else ""
     title = title[:MAX_QUERY_CHARS].rsplit(" ", 1)[0] if len(title) > MAX_QUERY_CHARS else title
-    q = " ".join(p for p in (title, (text or "").strip()) if p)
+    q = " ".join(p for p in (title, " ".join((text or "").split())) if p)
     return q or None
 
 
