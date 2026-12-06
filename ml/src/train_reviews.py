@@ -54,6 +54,14 @@ test (Stage 4e, runs ONCE)
     Example:
         .venv-models/bin/python ml/src/train_reviews.py test --trust-k 3
 
+replot (no scoring)
+    Redraws the PR-curve figure from the saved test predictions, with the shipped model marked in the legend. It
+    reads only the predictions parquet and the two metrics files: never test.parquet, a model or a tokenizer. It stops
+    if the PR-AUC values it computes differ from reviews.json.
+
+    Example:
+        python ml/src/train_reviews.py replot
+
 pandas, scikit-learn, joblib, torch, transformers and matplotlib are imported lazily, so importing this module does no heavy work.
 """
 from __future__ import annotations
@@ -767,11 +775,40 @@ def test(args: argparse.Namespace) -> int:
         "bootstrap": selection["bootstrap"], "model_sha256": hashes, "test": models, "val": val,
     })
     _print_table(f"test: n={len(df):,}, prevalence {df['label'].mean():.4f}", models)
-    plot_pr_curves(preds, Path(args.figure_out))  # after the results are safe: it can be redrawn from the predictions
+    # After the results are safe: `replot` can redraw it from the predictions.
+    plot_pr_curves(preds, Path(args.figure_out), selection["shipped_model"])
     return 0
 
 
-def plot_pr_curves(preds, path: Path) -> None:
+def replot(args: argparse.Namespace) -> int:
+    """Redraws the PR-curve figure from the saved test predictions. Nothing is scored."""
+    import pandas as pd
+    from sklearn.metrics import average_precision_score
+
+    for path in (args.preds, args.selection, args.metrics):
+        if not Path(path).is_file():
+            print(f"ERROR: {path} is missing, so the figure can't be redrawn", file=sys.stderr)
+            return 2
+    preds = pd.read_parquet(args.preds)
+    shipped = json.loads(Path(args.selection).read_text(encoding="utf-8"))["shipped_model"]
+    saved = json.loads(Path(args.metrics).read_text(encoding="utf-8"))["test"]
+    differ = [f"{name}: {average_precision_score(preds['label'], preds[name]):.3f} here, {saved[name]['pr_auc']:.3f} in "
+              f"{args.metrics}" for name in PR_CURVES
+              if round(average_precision_score(preds["label"], preds[name]), 3) != round(saved[name]["pr_auc"], 3)]
+    if differ:
+        print("ERROR: the saved predictions don't match the test results:\n  " + "\n  ".join(differ), file=sys.stderr)
+        return 2
+    plot_pr_curves(preds, Path(args.figure_out), shipped)
+    print(f"{args.figure_out}: redrawn from saved predictions; no scoring ({shipped} marked as shipped)")
+    return 0
+
+
+PR_CURVES = {"distilbert_len": ("DistilBERT + length", "#257de0"), "distilbert": ("DistilBERT", "#f47230"),
+             "tfidf_lr": ("TF-IDF + logistic regression", "#00b894"), "length_lr": ("Review length only", "#191919")}
+
+
+def plot_pr_curves(preds, path: Path, shipped: str | None = None) -> list[str]:
+    """Draws the figure and returns its legend labels. The shipped model gets " (shipped)" in its label."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -779,13 +816,11 @@ def plot_pr_curves(preds, path: Path) -> None:
     from sklearn.metrics import average_precision_score, precision_recall_curve
 
     ink, muted = "#191919", "#666666"
-    looks = {"distilbert_len": ("DistilBERT + length", "#257de0"), "distilbert": ("DistilBERT", "#f47230"),
-             "tfidf_lr": ("TF-IDF + logistic regression", "#00b894"), "length_lr": ("Review length only", ink)}
     fig, ax = plt.subplots(figsize=(11, 7), dpi=180)
-    for name, (label, color) in looks.items():
+    for name, (label, color) in PR_CURVES.items():
         precision, recall, _ = precision_recall_curve(preds["label"], preds[name])
-        ax.plot(recall, precision, color=color, linewidth=2.2,
-                label=f"{label}: {average_precision_score(preds['label'], preds[name]):.3f}")
+        ax.plot(recall, precision, color=color, linewidth=2.2, label=f"{label}{' (shipped)' * (name == shipped)}: "
+                                                                     f"{average_precision_score(preds['label'], preds[name]):.3f}")
     prevalence = preds["label"].mean()
     ax.axhline(prevalence, color=muted, linestyle="--", linewidth=1.5, label=f"Random order: {prevalence:.3f}")
     ax.set(xlim=(0, 1), ylim=(0, 1))
@@ -800,6 +835,7 @@ def plot_pr_curves(preds, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, bbox_inches="tight", facecolor="white")
     plt.close(fig)
+    return [text.get_text() for text in legend.get_texts()]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -844,6 +880,14 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--max-length", type=int, default=256, help="Same as in training (default: %(default)s)")
     t.add_argument("--device", default="mps", help="mps or cpu (default: %(default)s)")
     t.set_defaults(func=test)
+    r = sub.add_parser("replot", help="Redraw the PR-curve figure from the saved test predictions. No scoring.")
+    r.add_argument("--preds", default="ml/artifacts/models/reviews_test_preds.parquet", help="(default: %(default)s)")
+    r.add_argument("--selection", default="ml/artifacts/metrics/reviews_selection.json", help="(default: %(default)s)")
+    r.add_argument("--metrics", default="ml/artifacts/metrics/reviews.json",
+                   help="Test results the predictions must match (default: %(default)s)")
+    r.add_argument("--figure-out", default="ml/artifacts/figures/reviews_pr_curves.png", help="(default: %(default)s)")
+    r.set_defaults(func=replot)
+
     for p in (s, t):
         p.add_argument("--data-dir", default="ml/data/reviews", help="(default: %(default)s)")
         p.add_argument("--selection", default="ml/artifacts/metrics/reviews_selection.json", help="(default: %(default)s)")

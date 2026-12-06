@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 from typing import TYPE_CHECKING
 
+
 LEARNING_RATE = 0.001
 BATCH_SIZE = 32
 EPOCHS = 15
@@ -38,22 +39,13 @@ def build_projection_head(input_dim: int = 768) -> nn.Sequential:
 
     return nn.Sequential(nn.Linear(input_dim, 256), nn.ReLU(), nn.Linear(256, 128))
 
-def train_step(head: nn.Module) -> None:
-    from torch.utils.data import DataLoader, TensorDataset
+def train_step(head: nn.Module, loader) -> None:
     import torch
     from torch import nn
     from torch.nn import functional as F
 
     optimizer = torch.optim.Adam(head.parameters(), lr=LEARNING_RATE)
     loss_fn = nn.TripletMarginLoss(margin=0.2)
-
-    # Start with a close negative and a distant positive to exercise the loss.
-    anchor = F.normalize(torch.randn(4, 768), dim=1)
-    positive = -anchor
-    negative = F.normalize(anchor + 0.001 * torch.randn_like(anchor), dim=1)
-
-    dataset = TensorDataset(anchor, positive, negative)
-    loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
 
     for epoch in range(EPOCHS):
         head.train()
@@ -78,12 +70,31 @@ def smoke_test() -> None:
     import torch
     from torch import nn
     from torch.nn import functional as F
+    from torch.utils.data import TensorDataset, DataLoader
 
     torch.manual_seed(0)
     head = build_projection_head()
     before = [p.detach().clone() for p in head.parameters()]
 
-    train_step(head)
+    # Start with a close negative and a distant positive to exercise the loss.
+    anchor = F.normalize(torch.randn(4, 768), dim=1)
+    positive = -anchor
+    negative = F.normalize(anchor + 0.001 * torch.randn_like(anchor), dim=1)
+
+    # Concatenate the actual, similar, and not similar results into one tensor
+    embeddings = torch.cat([anchor, positive, negative], dim=0)
+
+    triplet_rows = torch.tensor([[0, 4, 8], [1, 5, 9], [2, 6, 10], [3, 7, 11]])
+    dataset = TensorDataset(
+        embeddings[triplet_rows[:, 0]],
+        embeddings[triplet_rows[:, 1]],
+        embeddings[triplet_rows[:, 2]],
+    )
+    loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
+
+
+
+    train_step(head, loader)
     if all(torch.equal(old, new) for old, new in zip(before, head.parameters())):
         raise RuntimeError("Expected the optimizer to update the head")
 

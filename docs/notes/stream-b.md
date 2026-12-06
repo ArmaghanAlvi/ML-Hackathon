@@ -21,6 +21,7 @@
 - **Serving reviews (`ml/inference/reviews.py`):** length model by default, DistilBERT with `REVIEWS_BACKEND=distilbert`, and the old length stub if the config file is broken. `active_tier()` says which one is running.
 - **Real-photo evaluation (`eval_live.py`):** every method ranks the same labeled Lens results for the same photos. Calibration photos set the cutoffs, and test photos are scored only after the model is frozen.
 - **Guard rails:** the script stops if labels, boxes or images are missing, or if the cutoffs were tuned for another matcher. `--check` runs only these checks. A real test run always adds a line to the Log below, before it shows any result.
+- **Failures and key numbers (`live_examples.py`):** draws each failed photo next to the top 3 results, with a colored border for the people's label, and writes the error sheet, where we write down why each photo failed. Re-running it keeps what we wrote. It also writes `key_numbers.md`, which says "better" or "worse" only when the whole 95% interval is above or below 0.
 
 ### Setting up `.venv-models`
 The evaluation needs torch, which stays out of `.venv`. From the repo root:
