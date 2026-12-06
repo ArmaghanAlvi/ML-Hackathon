@@ -1,0 +1,33 @@
+{
+  "seed": 42,
+  "created_at": "2026-12-06T07:55:55+00:00",
+  "rule": "By object_id. Demo objects are always in test. Calibration = clamp(round(0.2 * objects), 5, 7) non-demo objects, allocated to categories in proportion to their non-demo objects (largest remainder), picked with random.Random(42) over the sorted object ids. Everything else is test.",
+  "object_to_split": {
+    "ab_wheel": "calibration",
+    "cuisinart_knife": "calibration",
+    "dumbbell": "test",
+    "farberware_measuring_cups": "test",
+    "farberware_spatula": "calibration",
+    "foam_roller": "test",
+    "iphone17_case": "test",
+    "nutribullet": "test",
+    "pentel_graphgear_1000": "test",
+    "pentel_hipolymer_eraser": "test",
+    "pentel_lead_05": "calibration",
+    "pilot_drgrip_05": "test",
+    "silicone_spatula": "test",
+    "ti84_plus_ce": "test",
+    "usbc_charger_iphone": "test",
+    "usbc_charger_mac": "calibration",
+    "water_bottle_metal": "test"
+  },
+  "calibration_objects": [
+    "ab_wheel",
+    "cuisinart_knife",
+    "farberware_spatula",
+    "pentel_lead_05",
+    "usbc_charger_mac"
+  ],
+  "n_objects": 17,
+  "manifest_object_ids_sha256": "b2ed84a912c585455f0f44367718b61700e26e2c404076143211b91789352e19"
+}
