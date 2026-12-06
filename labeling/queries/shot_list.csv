@@ -1,1 +1,18 @@
 object_id,description,category,is_demo_object,conditions,owner,status
+iphone17_case,"iPhone 17 case, MagSafe, black plastic, unknown brand",Cell_Phones_and_Accessories,true,clean;in_hand,B,planned
+usbc_charger_iphone,"Apple 20W USB-C power adapter, model A2305",Cell_Phones_and_Accessories,true,clean;cluttered,B,planned
+usbc_charger_mac,"Apple 70W USB-C power adapter, model A2743",Cell_Phones_and_Accessories,false,clean;angle,B,planned
+water_bottle_metal,"Iron Flask stainless steel water bottle, 40 oz, blue",Sports_and_Outdoors,true,clean;in_hand,B,planned
+ab_wheel,"Vinsguir ab roller wheel",Sports_and_Outdoors,false,clean;angle,B,planned
+foam_roller,"The Original Body Roller foam roller, about 18 inch",Sports_and_Outdoors,false,clean;low_light,B,planned
+dumbbell,"Dumbbell, 20 lb, black rubber with metal handle, unknown brand",Sports_and_Outdoors,false,clean;occluded,B,planned
+pentel_graphgear_1000,"Pentel GraphGear 1000 mechanical pencil, 0.5 mm",Office_Products,true,clean;cluttered,B,planned
+pentel_hipolymer_eraser,"Pentel Hi-Polymer eraser, large (about 2.6 inch)",Office_Products,true,clean;low_light,B,planned
+pilot_drgrip_05,"Pilot Dr. Grip mechanical pencil, 0.5 mm, all black",Office_Products,false,clean;occluded,B,planned
+ti84_plus_ce,"Texas Instruments TI-84 Plus CE graphing calculator, black (white casing)",Office_Products,true,clean;angle,B,planned
+pentel_lead_05,"Pentel 0.5 mm pencil lead refill, HB, 30 pieces",Office_Products,false,clean;in_hand,B,planned
+silicone_spatula,"Silicone spatula, blue-grey, unbranded",Home_and_Kitchen,false,clean;cluttered,B,planned
+cuisinart_knife,"Cuisinart 8 inch chef's knife",Home_and_Kitchen,false,clean;low_light,B,planned
+farberware_spatula,"Farberware metal spatula, black plastic handle",Home_and_Kitchen,false,clean;in_hand,B,planned
+farberware_measuring_cups,"Farberware plastic measuring cups, set of 4 (1, 1/2, 1/3, 1/4 cup)",Home_and_Kitchen,false,clean;occluded,B,planned
+nutribullet,"NutriBullet blender, model BN401",Home_and_Kitchen,false,clean;cluttered,B,planned

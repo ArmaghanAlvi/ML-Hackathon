@@ -225,6 +225,61 @@ def test_test_command_needs_a_selection_and_runs_once(workspace, tmp_path, capsy
     assert run("select") == 2  # and the choice can't be redone afterwards
 
 
+# replot: the PR-curve figure, from saved predictions ------------------------------------------------------------------
+
+@pytest.fixture
+def saved(tmp_path):
+    """Fake saved test predictions, the selection and test results they belong to, and replot's flags."""
+    import numpy as np
+    from sklearn.metrics import average_precision_score
+
+    pytest.importorskip("matplotlib")
+    rng = np.random.default_rng(0)
+    label = rng.integers(0, 2, 200)
+    preds = pd.DataFrame({"label": label, **{name: label * k + rng.random(200)
+                                            for k, name in enumerate(tr.PR_CURVES, start=1)}})
+    preds.to_parquet(tmp_path / "preds.parquet", index=False)
+    (tmp_path / "selection.json").write_text(json.dumps({"shipped_model": "distilbert"}))
+    test = {name: {"pr_auc": average_precision_score(label, preds[name])} for name in tr.PR_CURVES}
+    (tmp_path / "reviews.json").write_text(json.dumps({"test": test}))
+    return preds, ["--preds", str(tmp_path / "preds.parquet"), "--selection", str(tmp_path / "selection.json"),
+                   "--metrics", str(tmp_path / "reviews.json"), "--figure-out", str(tmp_path / "pr.png")]
+
+
+def test_legend_marks_the_shipped_model(saved, tmp_path):
+    labels = tr.plot_pr_curves(saved[0], tmp_path / "pr.png", "distilbert")
+    assert [label.split(":")[0] for label in labels] == [
+        "DistilBERT + length", "DistilBERT (shipped)", "TF-IDF + logistic regression", "Review length only", "Random order"]
+    assert not any("shipped" in label for label in tr.plot_pr_curves(saved[0], tmp_path / "pr.png"))
+
+
+def test_replot_only_redraws(saved, tmp_path, monkeypatch, capsys):
+    def no_scoring(*args, **kwargs):
+        raise AssertionError("replot must not score anything")
+
+    for name in ("tokenize", "predict_logits", "candidate_scores", "score_table", "frozen_hashes"):
+        monkeypatch.setattr(tr, name, no_scoring)
+    read = []
+    monkeypatch.setattr(pd, "read_parquet", lambda path, *a, **k: read.append(Path(path)) or saved[0])
+    assert tr.main(["replot", *saved[1]]) == 0
+    assert read == [tmp_path / "preds.parquet"]
+    assert "redrawn from saved predictions; no scoring" in capsys.readouterr().out
+    assert (tmp_path / "pr.png").stat().st_size > 0
+
+
+@pytest.mark.parametrize("breaks", ["numbers", "parquet"])
+def test_replot_stops_when_it_cant_match_the_results(saved, tmp_path, breaks, capsys):
+    if breaks == "numbers":
+        report = json.loads((tmp_path / "reviews.json").read_text())
+        report["test"]["tfidf_lr"]["pr_auc"] += 0.01
+        (tmp_path / "reviews.json").write_text(json.dumps(report))
+    else:
+        (tmp_path / "preds.parquet").unlink()
+    assert tr.main(["replot", *saved[1]]) == 2
+    assert ("don't match the test results" if breaks == "numbers" else "preds.parquet is missing") in capsys.readouterr().err
+    assert not (tmp_path / "pr.png").exists()
+
+
 # distilbert: training (torch only) ------------------------------------------------------------------------------------
 
 @pytest.fixture

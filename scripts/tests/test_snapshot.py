@@ -99,6 +99,25 @@ def test_end_to_end_includes_uncommitted_and_excludes_unsafe(tmp_path, monkeypat
         assert "Snapshot:        #1 for branch main" in info
 
 
+def test_labeling_tables_are_kept_and_photos_left_out(tmp_path, monkeypatch):
+    repo = tmp_path / "proj"
+    queries = repo / "labeling" / "queries"
+    (queries / "images").mkdir(parents=True)
+    (queries / "raw" / "obj").mkdir(parents=True)
+    _git(repo, "init", "-q", "-b", "main")
+    tables = ["manifest.csv", "shot_list.csv", "photo_meta.csv", "split_lock.json"]
+    for name in tables:
+        (queries / name).write_text("photo_id\n")
+    (queries / "images" / "x.jpg").write_bytes(b"\xff\xd8")
+    (queries / "raw" / "obj" / "clean_1.heic").write_bytes(b"heic")
+    (queries / "notes.txt").write_text("something else\n")
+    monkeypatch.setattr(snapshot, "REPO_ROOT", repo)
+    sel = snapshot.select_files(snapshot.candidate_files()[0], snapshot.DEFAULT_MAX_MB)
+    assert sel.included == sorted(f"labeling/queries/{name}" for name in tables)
+    assert {p for p, _ in sel.skipped} == {"labeling/queries/images/x.jpg", "labeling/queries/raw/obj/clean_1.heic",
+                                           "labeling/queries/notes.txt"}
+
+
 def test_dry_run_writes_nothing(tmp_path, monkeypatch):
     out = tmp_path / "out"
     assert snapshot.main(["--dry-run", "--out", str(out)]) == 0
