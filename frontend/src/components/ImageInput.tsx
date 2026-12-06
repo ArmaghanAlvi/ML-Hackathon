@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type Dispatch,
   type FormEvent,
@@ -34,25 +35,29 @@ function readAsDataUrl(file: File): Promise<string> {
 
 export default function ImageInput({ value, onChange, onSubmit, disabled, compact = false }: Props) {
   const [error, setError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const setImageFile = useCallback(async (file: File) => {
+  const setImageFile = useCallback(async (file: File, submitSearch = false) => {
     try {
       const dataUrl = await readAsDataUrl(file)
       const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
-      onChange((current) => ({
+      const nextValue: ImageInputValue = {
         request: {
-          ...current.request,
+          ...value.request,
           image_base64: base64,
           image_url: null,
           box: null,
+          text: value.request.text?.trim() || null,
         },
         previewSrc: dataUrl,
-      }))
+      }
+      onChange(nextValue)
+      if (submitSearch) onSubmit(nextValue)
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read the selected image.')
     }
-  }, [onChange])
+  }, [onChange, onSubmit, value.request])
 
   useEffect(() => {
     function handlePaste(event: ClipboardEvent) {
@@ -79,8 +84,17 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
     e.preventDefault()
     setError(null)
     const imageUrl = value.request.image_url?.trim()
+    const text = value.request.text?.trim()
+    if (!value.request.image_base64 && !imageUrl && !text) {
+      setError('Add a photo, an image URL, or search text.')
+      return
+    }
+
     if (!value.request.image_base64 && !imageUrl) {
-      setError('Add a photo or an image URL.')
+      onSubmit({
+        request: { text },
+        previewSrc: null,
+      })
       return
     }
 
@@ -88,50 +102,82 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
       request: {
         ...value.request,
         image_url: value.request.image_base64 ? null : imageUrl,
-        text: value.request.text?.trim() || null,
+        text: text || null,
       },
       previewSrc: value.previewSrc,
     })
   }
 
+  const textOnlyCompact = compact &&
+    !value.request.image_base64 &&
+    !value.request.image_url?.trim() &&
+    Boolean(value.request.text?.trim())
   const field = 'w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900'
 
   return (
     <form onSubmit={handleSubmit} className={compact ? 'flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900' : 'space-y-3'}>
-      {compact && (
-        value.previewSrc ? (
-          <img src={value.previewSrc} alt="Current search image" className="h-12 w-12 flex-none rounded object-cover" />
-        ) : (
-          <div className="flex h-12 w-12 flex-none items-center justify-center rounded bg-slate-100 text-xs text-slate-500 dark:bg-slate-800">
-            No image
-          </div>
-        )
-      )}
-      <label className={compact ? 'cursor-pointer rounded border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700' : 'block space-y-1'}>
-        <span className={compact ? '' : 'text-sm font-medium'}>
-          {compact ? 'Replace image' : 'Photo or screenshot'}
-        </span>
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0]
-            e.currentTarget.value = ''
-            if (file) void setImageFile(file)
-          }}
-          className={compact ? 'sr-only' : 'block w-full text-sm'}
-        />
-      </label>
-      <label className={compact ? 'min-w-40 flex-1' : 'block space-y-1'}>
-        <span className={compact ? 'sr-only' : 'text-sm font-medium'}>…or image URL</span>
-        <input
-          type="url"
-          placeholder={compact ? 'Image URL' : 'https://example.com/product.jpg'}
-          value={value.request.image_url ?? ''}
-          onChange={(e) => {
-            const imageUrl = e.currentTarget.value
-            onChange((current) => ({
+      {textOnlyCompact ? (
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <p className="min-w-0 flex-1 truncate text-sm" title={value.request.text?.trim()}>
+            {value.request.text?.trim()}
+          </p>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => fileInputRef.current?.click()}
+            className="flex-none rounded border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700"
+          >
+            Add a photo
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              if (file) void setImageFile(file, true)
+            }}
+            className="sr-only"
+          />
+        </div>
+      ) : (
+        <>
+          {compact && (
+            value.previewSrc ? (
+              <img src={value.previewSrc} alt="Current search image" className="h-12 w-12 flex-none rounded object-cover" />
+            ) : (
+              <div className="flex h-12 w-12 flex-none items-center justify-center rounded bg-slate-100 text-xs text-slate-500 dark:bg-slate-800">
+                No image
+              </div>
+            )
+          )}
+          <label className={compact ? 'cursor-pointer rounded border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700' : 'block space-y-1'}>
+            <span className={compact ? '' : 'text-sm font-medium'}>
+              {compact ? 'Replace image' : 'Photo or screenshot'}
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                if (file) void setImageFile(file)
+              }}
+              className={compact ? 'sr-only' : 'block w-full text-sm'}
+            />
+          </label>
+          <label className={compact ? 'min-w-40 flex-1' : 'block space-y-1'}>
+            <span className={compact ? 'sr-only' : 'text-sm font-medium'}>…or image URL</span>
+            <input
+              type="url"
+              placeholder={compact ? 'Image URL' : 'https://example.com/product.jpg'}
+              value={value.request.image_url ?? ''}
+              onChange={(e) => {
+                const imageUrl = e.currentTarget.value
+                onChange((current) => ({
               request: {
                 ...current.request,
                 image_base64: null,
@@ -139,36 +185,40 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
                 box: null,
               },
               previewSrc: imageUrl || null,
-            }))
-            setError(null)
-          }}
-          className={field}
-        />
-      </label>
-      <label className={compact ? 'min-w-40 flex-1' : 'block space-y-1'}>
-        <span className={compact ? 'sr-only' : 'text-sm font-medium'}>Refine (optional)</span>
-        <input
-          type="text"
-          placeholder='e.g. "yellow version"'
-          value={value.request.text ?? ''}
-          onChange={(e) => {
-            const text = e.currentTarget.value
-            onChange((current) => ({
-              ...current,
-              request: { ...current.request, text },
-            }))
-          }}
-          className={field}
-        />
-      </label>
+                }))
+                setError(null)
+              }}
+              className={field}
+            />
+          </label>
+          <label className={compact ? 'min-w-40 flex-1' : 'block space-y-1'}>
+            <span className={compact ? 'sr-only' : 'text-sm font-medium'}>Refine (optional)</span>
+            <input
+              type="text"
+              placeholder='e.g. "yellow version"'
+              value={value.request.text ?? ''}
+              onChange={(e) => {
+                const text = e.currentTarget.value
+                onChange((current) => ({
+                  ...current,
+                  request: { ...current.request, text },
+                }))
+              }}
+              className={field}
+            />
+          </label>
+        </>
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <button
-        type="submit"
-        disabled={disabled}
-        className="rounded bg-sky-600 px-4 py-2 font-medium text-white disabled:opacity-50"
-      >
-        Search
-      </button>
+      {!textOnlyCompact && (
+        <button
+          type="submit"
+          disabled={disabled}
+          className="rounded bg-sky-600 px-4 py-2 font-medium text-white disabled:opacity-50"
+        >
+          Search
+        </button>
+      )}
     </form>
   )
 }
