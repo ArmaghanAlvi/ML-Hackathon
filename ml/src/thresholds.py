@@ -3,7 +3,7 @@
 Owner: Stream A · Roadmap: Stage 3e
 Purpose: Pick identical/similar score cutoffs on VALIDATION (never test).
 
-Inputs:  Parquet pairs with split and label, plus either score or local query_path and candidate_path
+Inputs: Parquet pairs with split and label, plus either mapped SigLIP score or local image paths
 Outputs: ml/artifacts/thresholds.json ({'identical': float, 'similar': float}, contract C5)
 """
 from __future__ import annotations
@@ -35,7 +35,9 @@ def score_pairs(pairs: pd.DataFrame) -> pd.Series:
 
     from ml.inference.matcher import Matcher
 
-    matcher = Matcher.load(thresholds_path=str(REPO_ROOT / "ml/artifacts/thresholds.json"))
+    matcher = Matcher.load(
+        thresholds_path=str(REPO_ROOT / "ml/artifacts/thresholds.json"), backend="siglip"
+    )
     scores = pd.Series(index=pairs.index, dtype=float)
     for query_path, candidates in pairs.groupby("query_path", sort=False):
         with ExitStack() as files:
