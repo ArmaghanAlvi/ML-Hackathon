@@ -24,8 +24,20 @@ npm-debug.log*
 ml/data/**
 !ml/data/.gitkeep
 
+# --- Local copies of Lens candidate images (shared as a zip, never committed) ---
+labeling/lens_cache/images/
+# Stream B: raw photos before EXIF/GPS stripping (never committed)
+labeling/queries/raw/
+# Stream B: prepared photos (the repo is public; shared as a zip, never committed)
+labeling/queries/images/
+
 # --- Backend response cache (raw SerpApi JSON) ---
 backend/app/cache/*.json
+backend/app/cache/*.jsonl
+backend/app/cache/*.tmp
+backend/app/cache/images/
+spike_detect_out/
+backend/scripts/spike_results*.json
 
 # --- Large artifacts / weights / media ---
 *.pt
@@ -35,9 +47,14 @@ backend/app/cache/*.json
 *.npz
 *.onnx
 *.mp4
+# Stream B/A local model weights (pushed to HF Hub, never committed)
+ml/artifacts/models/
 
 # --- Notebooks ---
 .ipynb_checkpoints/
+
+# --- Local project snapshots (scripts/snapshot.py) ---
+snapshots/
 
 # --- OS / editors ---
 .DS_Store
@@ -45,4 +62,5 @@ backend/app/cache/*.json
 .vscode/
 
 # NOTE: these ARE committed on purpose (do not ignore):
-#   ml/artifacts/thresholds.json, ml/artifacts/metrics/, ml/artifacts/figures/, labeling/lens_cache/
+#   ml/artifacts/thresholds.json, ml/artifacts/metrics/, ml/artifacts/figures/, labeling/lens_cache/*.json
+#   (labeling/lens_cache/images/ is ignored above)

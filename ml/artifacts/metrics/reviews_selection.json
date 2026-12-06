@@ -1,0 +1,366 @@
+{
+  "split": "val",
+  "test_used": false,
+  "created_at": "2026-12-03T22:01:11+00:00",
+  "git_head": "d306a934924376f3743225825ab7a57416c9b4ca",
+  "n_val": 16000,
+  "n_products": 11739,
+  "n_stack": 6298,
+  "val_prevalence": 0.0618125,
+  "rule": "Highest val PR-AUC wins, but a text model ships only if the paired bootstrap 95% interval of [its PR-AUC - length_lr PR-AUC] is above 0; otherwise length_lr ships. If the interval between two qualifying text models includes 0, the simpler one ships (tfidf_lr < distilbert < distilbert_len).",
+  "bootstrap": {
+    "unit": "parent_asin",
+    "resamples": 1000,
+    "seed": 0,
+    "interval": "95% percentile"
+  },
+  "models": {
+    "length_lr": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.30013899609231953,
+      "roc_auc": 0.8043531137496137,
+      "macro_f1": 0.65409097395683,
+      "threshold": 0.5102034408768643,
+      "precision_helpful": 0.3137852246763138,
+      "recall_helpful": 0.416582406471183,
+      "confusion_matrix": [
+        [
+          14110,
+          901
+        ],
+        [
+          577,
+          412
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.23233978080823448,
+          "roc_auc": 0.8061710083912259,
+          "macro_f1": 0.6213758050908492
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.32614170808608023,
+          "roc_auc": 0.7965694108970566,
+          "macro_f1": 0.650151643486893
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.3295181609968609,
+          "roc_auc": 0.8285412426376556,
+          "macro_f1": 0.6725889926786165
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.328049042247881,
+          "roc_auc": 0.7965676152698904,
+          "macro_f1": 0.6646323136257359
+        }
+      },
+      "pr_auc_ci": [
+        0.27227365604524073,
+        0.3322402570672073
+      ]
+    },
+    "tfidf_lr": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.2985821126325428,
+      "roc_auc": 0.7955180019990732,
+      "macro_f1": 0.6603519880394271,
+      "threshold": 0.7691550525066597,
+      "precision_helpful": 0.3493975903614458,
+      "recall_helpful": 0.38119312436804853,
+      "confusion_matrix": [
+        [
+          14309,
+          702
+        ],
+        [
+          612,
+          377
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.24389085857629295,
+          "roc_auc": 0.7994090973188512,
+          "macro_f1": 0.6421052631578947
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.33200333579787666,
+          "roc_auc": 0.7862856115754472,
+          "macro_f1": 0.666789258379815
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.31028563846525714,
+          "roc_auc": 0.8151533709180641,
+          "macro_f1": 0.6707756012103838
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.3164096665101002,
+          "roc_auc": 0.7881192685084598,
+          "macro_f1": 0.6561592269313286
+        }
+      },
+      "pr_auc_ci": [
+        0.26954419805667185,
+        0.3312859086119735
+      ],
+      "pr_auc_minus_length_lr": -0.0015568834597767256,
+      "pr_auc_minus_length_lr_ci": [
+        -0.013497632905857962,
+        0.011105820597718736
+      ]
+    },
+    "distilbert": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.31866416383354834,
+      "roc_auc": 0.8162897596026479,
+      "macro_f1": 0.6647766684153403,
+      "threshold": 0.6073112110265416,
+      "precision_helpful": 0.37422680412371134,
+      "recall_helpful": 0.36703741152679475,
+      "confusion_matrix": [
+        [
+          14404,
+          607
+        ],
+        [
+          626,
+          363
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.2520980451902349,
+          "roc_auc": 0.8087143704202068,
+          "macro_f1": 0.6334128641017994
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.3397825880835765,
+          "roc_auc": 0.8026746494780505,
+          "macro_f1": 0.6652636152984923
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.33574913403598006,
+          "roc_auc": 0.8362677641888363,
+          "macro_f1": 0.6823376668623877
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.35039527303726326,
+          "roc_auc": 0.8160995125903207,
+          "macro_f1": 0.6644781911973325
+        }
+      },
+      "pr_auc_ci": [
+        0.2880408380833894,
+        0.35369801294786707
+      ],
+      "pr_auc_minus_length_lr": 0.01852516774122881,
+      "pr_auc_minus_length_lr_ci": [
+        0.005956445329056378,
+        0.03339538010250251
+      ]
+    },
+    "distilbert_len": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.32228874759729514,
+      "roc_auc": 0.8184411983958647,
+      "macro_f1": 0.6657204843328284,
+      "threshold": 0.5043604304412544,
+      "precision_helpful": 0.33436293436293435,
+      "recall_helpful": 0.4378159757330637,
+      "confusion_matrix": [
+        [
+          14149,
+          862
+        ],
+        [
+          556,
+          433
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.2524880019289877,
+          "roc_auc": 0.8155697249873001,
+          "macro_f1": 0.6338054130441462
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.34553233711056686,
+          "roc_auc": 0.807180268298807,
+          "macro_f1": 0.6699936181913491
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.34267753417035035,
+          "roc_auc": 0.8390866189952989,
+          "macro_f1": 0.6765236093092473
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.34846839435836713,
+          "roc_auc": 0.8147264534830196,
+          "macro_f1": 0.6712538041494538
+        }
+      },
+      "pr_auc_ci": [
+        0.2933760136739385,
+        0.3571462178790959
+      ],
+      "pr_auc_minus_length_lr": 0.022149751504975612,
+      "pr_auc_minus_length_lr_ci": [
+        0.014148886081566284,
+        0.03025096736289828
+      ]
+    }
+  },
+  "between_text_models": {
+    "distilbert - tfidf_lr": [
+      0.005976257520236074,
+      0.03558815685171134
+    ],
+    "distilbert_len - tfidf_lr": [
+      0.011404623982340557,
+      0.035487026010026304
+    ],
+    "distilbert_len - distilbert": [
+      -0.004983896034416789,
+      0.009902810330035424
+    ]
+  },
+  "decision": [
+    "tfidf_lr vs length_lr: [-0.0135, +0.0111] -> does not qualify",
+    "distilbert vs length_lr: [+0.0060, +0.0334] -> qualifies",
+    "distilbert_len vs length_lr: [+0.0141, +0.0303] -> qualifies",
+    "highest val PR-AUC among qualifiers: distilbert_len",
+    "distilbert_len vs simpler distilbert: [-0.0050, +0.0099] -> tie",
+    "distilbert ships (tied with distilbert_len, and simpler)"
+  ],
+  "shipped_model": "distilbert",
+  "trust_rating": {
+    "distilbert": {
+      "mean_score": 0.22612766994510822,
+      "prior_share": {
+        "k=0.5": {
+          "N=3": 0.4243102589113818,
+          "N=5": 0.30662838273376614,
+          "N=10": 0.18107565971182665,
+          "N=20": 0.09955095750884214
+        },
+        "k=1": {
+          "N=3": 0.5958115603768627,
+          "N=5": 0.46934290848975624,
+          "N=10": 0.30662838273376614,
+          "N=20": 0.18107565971182665
+        },
+        "k=2": {
+          "N=3": 0.7467191931309952,
+          "N=5": 0.6388473456780267,
+          "N=10": 0.46934290848975624,
+          "N=20": 0.30662838273376614
+        },
+        "k=3": {
+          "N=3": 0.8155757548842922,
+          "N=5": 0.7262799950035166,
+          "N=10": 0.5702038062953417,
+          "N=20": 0.39880075832201045
+        }
+      },
+      "k_for_half_at_5_reviews": 1.130638349725541,
+      "median_score": 0.15866071552757022,
+      "stack_mean_score": 0.2805307719803048,
+      "stack_median_score": 0.2046586752359908
+    },
+    "length_lr": {
+      "mean_score": 0.19912371891326067,
+      "prior_share": {
+        "k=0.5": {
+          "N=3": 0.4556343557319908,
+          "N=5": 0.3343098312741887,
+          "N=10": 0.20070349069174298,
+          "N=20": 0.11154553440939194
+        },
+        "k=1": {
+          "N=3": 0.6260285818863724,
+          "N=5": 0.5010977562159489,
+          "N=10": 0.3343098312741887,
+          "N=20": 0.20070349069174298
+        },
+        "k=2": {
+          "N=3": 0.7700093206973154,
+          "N=5": 0.6676417363771753,
+          "N=10": 0.5010977562159489,
+          "N=20": 0.3343098312741887
+        },
+        "k=3": {
+          "N=3": 0.8339423065588911,
+          "N=5": 0.7508224143514952,
+          "N=10": 0.6010533834240304,
+          "N=20": 0.42964711898382163
+        }
+      },
+      "k_for_half_at_5_reviews": 0.9956185945663033,
+      "median_score": 0.13367925846407527,
+      "stack_mean_score": 0.2517280359127994,
+      "stack_median_score": 0.17551917443879833
+    }
+  },
+  "coefficients": {
+    "length_lr": {
+      "intercept": -5.924799553639416,
+      "coef": 1.3775078064894741
+    },
+    "distilbert_len": {
+      "intercept": -1.5126474131125685,
+      "coefs": [
+        0.9453057777586019,
+        0.49915145894515506
+      ],
+      "scaler_mean": [
+        -1.2102801002578016,
+        3.2238527834129025
+      ],
+      "scaler_scale": [
+        1.2812948449049275,
+        1.0342688131757405
+      ]
+    }
+  },
+  "model_sha256": {
+    "tfidf_lr": "30ac4a99dc208ec30ff03366af798e17cfba3ec949c1a0a7f650e92f77c8c4c4",
+    "distilbert": "69bd838707ad399ed8f0a569db2dff0b35850242cee85cd63b66a43398a271a9"
+  }
+}

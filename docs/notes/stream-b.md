@@ -1,10 +1,78 @@
 # Stream B notes
 
 ## How it works (plain language)
-- TBD
+- **One pass, no download:** `scan` reads each review file straight from the web line by line, unzipping on the fly, so even a 67M-row category never has to fit on disk or in memory.
+- **Exact counts:** every good row updates exact counters (rows, date range, helpful-vote and star histograms, per-month counts of 0 / 1 / 2 / 3+ / 5+ / 10+ votes) in `_summary.json`.
+- **Thin sample:** every 20th row's numbers (no text) go in `_thin.parquet`, for cheap plots and the length-baseline preview.
+- **Reservoir sample:** up to 100k reviews from each group (≥2 votes, 0 votes). Item *i* replaces a random slot with probability cap/(i+1), so every review has the same chance of being kept, without knowing the file length. The groups are capped separately, so Stage 4a rebuilds the natural ratio from the monthly counts.
+- **Survives interruptions:** outputs are rewritten safely every few million rows with `completed: false`; a crash leaves usable partial results.
+- **Photo prep (`prepare_queries.py`):** turns each phone photo upright, shrinks it to 2048 px and rebuilds it from its pixels alone, so location and other metadata can't survive. Then it checks the saved file.
+- **Split lock (`make_split.py`):** puts each object (with all its photos) in calibration or test once, with a fixed seed. After that it can only add new objects to test.
+- **Lens candidates (`collect_candidates.py`):** sends the app's own crop of each photo to Google Lens once, saves the raw answer, and keeps the top 20 results with local copies of their images. It can stop and resume without paying for a search twice.
+- **Blind labeling (`label_tool.py`):** shows one photo and one candidate, without the Lens position, price, rating or split. Photos are shuffled, and so are the candidates within each photo, so Google's ranking can't influence a label.
+- **Nothing gets lost:** every click adds one line to the labeler's own file. Undo adds a line too, so the full history stays and people never edit the same file.
+- **Who labels what (`assignments.py`):** everyone practices on the same 10 items, then labels their own photos. B and D also label 100 items of each other's, shown as "More items" so nobody tries harder on them.
+- **Agreement (`agreement.py kappa`):** Cohen's kappa says how much B and D agree beyond chance. The weighted version counts identical vs. similar as a smaller miss than identical vs. none. It only uses labels from before any discussion.
+- **Final labels (`agreement.py build`):** the owner's label, or the discussed one where B and D disagreed. It refuses to write `labels.csv` while anything is open.
+- **Practice data (`synthetic.py`):** makes a fake workspace by running the real scripts with a fake Lens, so the whole flow can be tried without photos or searches.
+- **Why length is hard to beat:** people vote for reviews that explain a lot, and those are long. Word count alone already finds helpful reviews about five times better than chance.
+- **Stack set:** 10% of training products that DistilBERT never saw. Combining its score with length has to be learned there, because on reviews it trained on its scores look better than they really are.
+- **What the intervals say:** we redraw the products 1,000 times and look at how much the difference between two models moves. If the whole range is above 0, the better model isn't just lucky.
+- **Serving reviews (`ml/inference/reviews.py`):** length model by default, DistilBERT with `REVIEWS_BACKEND=distilbert`, and the old length stub if the config file is broken. `active_tier()` says which one is running.
+- **Real-photo evaluation (`eval_live.py`):** every method ranks the same labeled Lens results for the same photos. Calibration photos set the cutoffs, and test photos are scored only after the model is frozen.
+- **Guard rails:** the script stops if labels, boxes or images are missing, or if the cutoffs were tuned for another matcher. `--check` runs only these checks. A real test run always adds a line to the Log below, before it shows any result.
+
+### Setting up `.venv-models`
+The evaluation needs torch, which stays out of `.venv`. From the repo root:
+```bash
+python3 -m venv .venv-models
+```
+```bash
+.venv-models/bin/pip install torch torchvision "transformers>=5" scikit-learn pandas pyarrow joblib matplotlib pydantic-settings pytest
+```
+The first run downloads SigLIP 2 (1.5 GB) and ResNet-50 (0.1 GB). If that fails with `CERTIFICATE_VERIFY_FAILED` on a Mac, run this in the same terminal and try again:
+```bash
+export SSL_CERT_FILE=/etc/ssl/cert.pem
+```
 
 ## Key decisions
-- TBD
+- Real-photo split by `object_id`; demo objects always in test; primary metric NDCG@3; paired bootstrap over objects (pre-registered in `docs/decisions.md`).
+- Labels judge product identity, not buyability; a different color/size/pack of the same model is **identical** (matches the matcher's `parent_asin` positives).
+- Review label: helpful = ≥3 votes, not helpful = 0, reviews dated 2015-01 … 2021-12; prevalence 6.5%.
+- Length heuristic `length_score` is the stub, the Stage 4 baseline and the last fallback (one function).
+- Review model: `distilbert` ships, chosen on validation by a rule written down beforehand. It's opt-in; the default is `length_lr`.
+- `trust_rating` k = 1 (was 3): with 5 reviews, the reviews count about half.
+- **To do (team):** add `REVIEWS_BACKEND` to `CLAUDE.md` §5, next to `MATCHER_BACKEND` and `DETECTOR`, as a switch that allows importing torch. It's read from the real environment, so putting it in `.env` does nothing unless the backend passes it on.
 
 ## What I'd say if a judge asks…
-- TBD
+- *Why is a different color "identical"?* The matcher is trained on same-parent_asin pairs, where color/size variants share a listing, so labels match what it learned. Picking the exact variant is the job of text refinement ("yellow version") and the product cards.
+- *Why drop reviews after 2021?* Votes accumulate over months; a 2023 review with 0 votes may never have been seen. The vote-vs-date plot (`ml/artifacts/figures/review_votes_by_quarter.png`) shows the drop starting in 2022Q4.
+- *Why PR-AUC, not accuracy?* Only 6.5% of reviews are helpful, so "always not helpful" scores 93.5% accuracy. PR-AUC's random floor is about 0.06, and length alone reaches 0.29 on test.
+- *Did you tune on test?* No. The rule for choosing was written down before DistilBERT had any result, the choice was made on validation, and test was scored once afterwards. The log below has the timestamps, and the script refuses to run a second time.
+- *Why not just use length?* By default we do: it's instant and nearly as good. DistilBERT is measurably better (+0.022 PR-AUC on test, interval +0.009 to +0.036), so it's there when the machine can run it.
+- *DistilBERT + length scored higher. Why not ship it?* On validation the difference could be luck, and our rule says ties go to the simpler model. Switching after seeing test would be tuning on test.
+- *Does Amazon helpfulness transfer to Google reviews?* We don't know yet. What makes a review useful should be similar, but we haven't measured it, so the score only shifts a rating that starts from the product's overall stars.
+
+
+
+
+## Log
+Dated entries: decisions, data findings, and **every test-set run** (date, model version, reason).
+
+- 2026-11-26: Started Breakdown 1 (Stages 0+1).
+- 2026-11-26: Kickoff. X2–X9 treated as approved (written via TICKET-B02, PR <#>); <note any that were only proposed>. Categories: <list | TBD → scanning Office_Products first>. Demo objects: <TBD → placeholders in shot list>. A on Identical = same parent_asin: <confirmed | pending>. A on the similar cutoff: <answer | pending>. Told A about datasets 4.x: <yes | no>.
+- 2026-11-26: Evaluation plan choices (before any results): primary real-photo metric NDCG@3 (identical=2, similar=1), Hit@1 and P@3 secondary; demo objects always in test; classification baseline = zero-shot SigLIP with calibration-tuned cutoffs. Checked NDCG example: 0.6013 ✓.
+- 2026-11-27: Guidelines v1 written. Reviewed all judgment calls; kept the defaults. Considered color variant = similar and rejected it: matcher positives are same parent_asin (variants mixed in the data), so it would count correct matches as errors and conflict with the size/multipack rules. Sign-off requested from A.
+- 2026-11-27: Stage 1a done. All five categories scanned with completed=True (Office 12.8M, Home & Kitchen 67.4M, Sports 19.6M, Cell Phones 20.8M, Electronics 43.9M rows; ~36–60k rows/s). Decision: window 2015-01 … 2021-12, threshold ≥3, prevalence 6.5% overall; length AP 0.33 (stub 0.28). Details in notebook 06 "Decision". Scan bugs fixed: EOF crash (B03b), negative votes counted separately.
+- 2026-12-02 22:10 EST (before any DistilBERT result): Review-model ship rule pre-registered (TICKET-B12).
+  Candidates, all scored on pooled val PR-AUC: length_lr (logistic regression on log1p(word_count), fit on train),
+  tfidf_lr (B11), distilbert (best checkpoint), distilbert_len (logistic regression on [distilbert logit,
+  log1p(word_count)], fit on the stack set: 10% of train products held out from fine-tuning).
+  Rule: the highest val PR-AUC wins, but a text model (tfidf_lr, distilbert, distilbert_len) ships only if the
+  paired bootstrap (val products, 1,000 resamples, seed 0) 95% interval of [its PR-AUC − length_lr PR-AUC]
+  excludes 0. Otherwise length_lr ships (calibrated probabilities, same ranking as raw length).
+  Ties (difference interval includes 0 between two text models) go to the simpler model.
+  Test is opened once, in B15, after this choice is made.
+- 2026-12-03 17:01 EST: Ship decision on val (TICKET-B15): distilbert ships. Its PR-AUC beats length_lr by 0.0185 (95% interval +0.0060 to +0.0334). distilbert_len scored slightly higher but tied with it (−0.0050 to +0.0099), so the simpler model wins. tfidf_lr didn't beat length (−0.0135 to +0.0111). Test not yet opened.
+- 2026-12-03 17:19 EST: Review test set opened once (TICKET-B15). Models frozen at d306a93 (file hashes in reviews_selection.json); shipped distilbert, as decided on val. Test PR-AUC: distilbert 0.314 [0.284, 0.342], distilbert_len 0.319 [0.289, 0.348], tfidf_lr 0.305 [0.274, 0.335], length_lr 0.291 [0.263, 0.320]; random 0.062. Nothing was changed afterwards.
+- 2026-12-03 18:16 EST: Dry run of `eval_live.py` on synthetic data (TICKET-B16). **It is not a test run:** no real photos exist yet. It only checks that the code works and says nothing about real accuracy. Until Stream A's matcher is trained, `matcher` gives the same scores as zero-shot SigLIP 2, and the script warns about it.

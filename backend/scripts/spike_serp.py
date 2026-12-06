@@ -1,34 +1,110 @@
 """spike_serp.py
 
 Owner: Stream C · Roadmap: Stage 1a (feasibility test)
-Purpose: throwaway SerpApi test. Run Google Lens on an image URL (and the upload flow), then
-Google Shopping on the top match title. Record latency, rating/review coverage, result counts and
-searches per user query; save raw JSON to the cache (C4).
+Purpose: SerpApi test. Run Google Lens on images (URL flow and/or upload flow), then Google
+Shopping on the top match title. Records latency, rating/review/price coverage, result counts and
+searches per user query; raw JSON is saved to the cache (C4) through serp.py, so re-running the
+same images costs nothing.
 
-Usage: python backend/scripts/spike_serp.py --image-url https://... [--query "..."]
-Reads SERPAPI_KEY from the environment. Uses real quota: run by hand only, never in tests.
+Usage (from the repo root, with SERPAPI_KEY in .env or the environment):
+    python backend/scripts/spike_serp.py --image-url https://... --image-url https://...
+    python backend/scripts/spike_serp.py --image-file photos/bottle.jpg --image-file photos/mug.jpg
+    python backend/scripts/spike_serp.py --image-file photos/bottle.jpg --query "yellow version"
+Add --out backend/scripts/spike_results.json to save the summary.
 
-STUB: not implemented yet.
+Uses real quota: run by hand only, never in tests. About 2 searches per image (Lens + Shopping).
 """
 from __future__ import annotations
 
 import argparse
-import os
+import json
+import sys
+import time
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="SerpApi feasibility spike (Stage 1a)")
-    parser.add_argument("--image-url", help="Image URL for Google Lens")
-    parser.add_argument("--query", help="Google Shopping query (defaults to the top Lens title)")
+    parser.add_argument("--image-url", action="append", default=[], help="Image URL for Google Lens (repeatable)")
+    parser.add_argument("--image-file", action="append", default=[], help="Local image for the upload flow (repeatable)")
+    parser.add_argument("--query", help="Text refinement appended to the Shopping query (e.g. 'yellow version')")
+    parser.add_argument("--no-shopping", action="store_true", help="Only run Lens")
+    parser.add_argument("--out", help="Write the summary JSON here")
     return parser.parse_args(argv)
 
 
+def _coverage(items: list[dict], *fields: str) -> dict[str, str]:
+    n = len(items)
+    out = {}
+    for f in fields:
+        have = sum(1 for it in items if it.get(f) not in (None, "", {}))
+        out[f] = f"{have}/{n}"
+    return out
+
+
+def run_one(label: str, *, image_url: str | None, image_bytes: bytes | None,
+            refinement: str | None, shopping: bool) -> dict:
+    from backend.app.services import serp
+
+    row: dict = {"image": label}
+    meta: dict = {}
+    t0 = time.perf_counter()
+    lens = serp.lens_search(image_url=image_url, image_bytes=image_bytes, meta=meta)
+    row["lens_ms"] = round((time.perf_counter() - t0) * 1000)
+    row["lens_cached"] = meta.get("cached")
+    vm = lens.get("visual_matches") or []
+    row["lens_results"] = len(vm)
+    row["lens_coverage"] = _coverage(vm, "price", "rating", "reviews", "image", "thumbnail")
+    row["lens_top_titles"] = [m.get("title") for m in vm[:3]]
+    row["searches_used"] = 0 if meta.get("cached") else 1
+
+    if shopping and vm:
+        q = vm[0].get("title", "")
+        if refinement:
+            q = f"{q} {refinement}"
+        meta = {}
+        t0 = time.perf_counter()
+        shop = serp.shopping_search(q, meta=meta)
+        row["shopping_ms"] = round((time.perf_counter() - t0) * 1000)
+        row["shopping_cached"] = meta.get("cached")
+        sr = shop.get("shopping_results") or []
+        row["shopping_query"] = q
+        row["shopping_results"] = len(sr)
+        row["shopping_coverage"] = _coverage(sr, "extracted_price", "rating", "reviews", "thumbnail")
+        row["searches_used"] += 0 if meta.get("cached") else 1
+    return row
+
+
 def main(argv: list[str] | None = None) -> None:
-    parse_args(argv)
-    api_key = os.environ.get("SERPAPI_KEY", "")
-    if not api_key:
+    args = parse_args(argv)
+    from backend.app.config import get_settings
+
+    if not get_settings().SERPAPI_KEY:
         raise SystemExit("SERPAPI_KEY is not set (copy .env.example to .env and fill it in)")
-    raise NotImplementedError("TODO: Stage 1a (spike_serp)")
+    if not args.image_url and not args.image_file:
+        raise SystemExit("give at least one --image-url or --image-file")
+
+    rows = []
+    for url in args.image_url:
+        rows.append(run_one(url, image_url=url, image_bytes=None,
+                            refinement=args.query, shopping=not args.no_shopping))
+    for path in args.image_file:
+        rows.append(run_one(path, image_url=None, image_bytes=Path(path).read_bytes(),
+                            refinement=args.query, shopping=not args.no_shopping))
+
+    for r in rows:
+        print(json.dumps(r, indent=2))
+    live = [r for r in rows if not r.get("lens_cached")]
+    if live:
+        avg = sum(r["lens_ms"] + r.get("shopping_ms", 0) for r in live) / len(live)
+        print(f"\nAverage live latency (Lens + Shopping): {avg:.0f} ms over {len(live)} images")
+    print(f"Searches used this run: {sum(r['searches_used'] for r in rows)}")
+    if args.out:
+        Path(args.out).write_text(json.dumps(rows, indent=2))
+        print(f"Saved summary to {args.out}")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,8 @@
 // CONTRACT FILE: must stay in sync with backend/app/schemas.py. Do not change without team approval.
 
 export type MatchLabel = 'identical' | 'similar' | 'none'
+export type Condition = 'new' | 'used' | 'refurbished'
+export type SearchMode = 'image' | 'text'
 
 /** Normalized box: x, y = top-left in [0, 1]; w, h in (0, 1]. */
 export interface Box {
@@ -14,12 +16,17 @@ export interface Box {
   score: number
 }
 
-/** Exactly one of image_base64 / image_url must be set. */
+/**
+ * Rules (enforced by the backend, 422 otherwise):
+ * - at most one of image_base64 / image_url;
+ * - with no image, `text` must be non-blank (text-only search, response mode "text");
+ * - `box` requires an image.
+ */
 export interface SearchRequest {
   image_base64?: string | null
   image_url?: string | null
-  text?: string | null // e.g. "yellow version"
-  box?: Box | null // user-selected box; null = auto
+  text?: string | null // refinement, or the whole query in text-only mode
+  box?: Box | null // user-adjusted box; null = auto
 }
 
 export interface Candidate {
@@ -35,8 +42,10 @@ export interface Candidate {
   source: string // store name
   link: string
   image_url: string
-  match_label: MatchLabel
-  match_score: number // 0..1
+  match_label: MatchLabel | null // null only in text mode
+  match_score: number | null // 0..1; null only in text mode
+  condition?: Condition | null
+  reviews_scanned?: number | null // >= 0; reviews fed to trust_rating
   top_reviews: string[]
 }
 
@@ -51,4 +60,6 @@ export interface SearchResponse {
   frontier: string[] // Pareto-optimal candidate ids
   cached: boolean
   timings_ms: Record<string, number>
+  /** "image": every candidate has match_label + match_score. "text": both are null for every candidate. */
+  mode: SearchMode
 }

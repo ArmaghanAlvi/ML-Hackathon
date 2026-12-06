@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="Product Compare API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="SnapShop API", version="0.1.0", lifespan=lifespan)
 
     app.add_middleware(
         CORSMiddleware,
@@ -40,7 +40,8 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     def health() -> dict:
-        return {"status": "ok", "mock": get_settings().USE_MOCK_RESPONSE}
+        s = get_settings()
+        return {"status": "ok", "mock": s.USE_MOCK_RESPONSE, "demo_cached": s.DEMO_CACHED}
 
     app.include_router(search.router, prefix="/api")
 

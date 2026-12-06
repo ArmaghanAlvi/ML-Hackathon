@@ -1,0 +1,383 @@
+{
+  "split": "val",
+  "test_used": false,
+  "created_at": "2026-12-03T01:43:53+00:00",
+  "config": {
+    "data_dir": "ml/data/reviews",
+    "metrics_out": "ml/artifacts/metrics/reviews_val.json",
+    "model_out": "ml/artifacts/models/reviews_tfidf_lr.joblib",
+    "tfidf": {
+      "ngram_range": [
+        1,
+        2
+      ],
+      "min_df": 3,
+      "max_features": 200000,
+      "sublinear_tf": true,
+      "strip_accents": "unicode"
+    },
+    "logistic_regression": {
+      "class_weight": "balanced",
+      "max_iter": 2000,
+      "solver": "liblinear"
+    },
+    "c_grid": [
+      0.1,
+      0.3,
+      1,
+      3,
+      10
+    ],
+    "sklearn_version": "1.9.1"
+  },
+  "n_train": 60000,
+  "n_val": 16000,
+  "val_prevalence": 0.0618125,
+  "models": {
+    "length_raw": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.30013899609231953,
+      "roc_auc": 0.8043531137496137,
+      "macro_f1": 0.65409097395683,
+      "threshold": 75.0,
+      "precision_helpful": 0.3137852246763138,
+      "recall_helpful": 0.416582406471183,
+      "confusion_matrix": [
+        [
+          14110,
+          901
+        ],
+        [
+          577,
+          412
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.23233978080823448,
+          "roc_auc": 0.8061710083912259,
+          "macro_f1": 0.6213758050908492
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.32614170808608023,
+          "roc_auc": 0.7965694108970566,
+          "macro_f1": 0.650151643486893
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.3295181609968609,
+          "roc_auc": 0.8285412426376556,
+          "macro_f1": 0.6725889926786165
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.328049042247881,
+          "roc_auc": 0.7965676152698904,
+          "macro_f1": 0.6646323136257359
+        }
+      }
+    },
+    "length_stub": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.25370377969284336,
+      "roc_auc": 0.8030823570635326,
+      "macro_f1": 0.65409097395683,
+      "threshold": 0.75,
+      "precision_helpful": 0.3137852246763138,
+      "recall_helpful": 0.416582406471183,
+      "confusion_matrix": [
+        [
+          14110,
+          901
+        ],
+        [
+          577,
+          412
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.1706577431764817,
+          "roc_auc": 0.8043004395242198,
+          "macro_f1": 0.6213758050908492
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.2759492397381787,
+          "roc_auc": 0.7955006814482096,
+          "macro_f1": 0.650151643486893
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.27789605814419577,
+          "roc_auc": 0.8270789054197663,
+          "macro_f1": 0.6725889926786165
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.2935741781721999,
+          "roc_auc": 0.7954874052953086,
+          "macro_f1": 0.6646323136257359
+        }
+      }
+    },
+    "tfidf_lr": {
+      "n": 16000,
+      "prevalence": 0.0618125,
+      "pr_auc": 0.2985821126325428,
+      "roc_auc": 0.7955180019990732,
+      "macro_f1": 0.6603519880394271,
+      "threshold": 0.7691550525066597,
+      "precision_helpful": 0.3493975903614458,
+      "recall_helpful": 0.38119312436804853,
+      "confusion_matrix": [
+        [
+          14309,
+          702
+        ],
+        [
+          612,
+          377
+        ]
+      ],
+      "per_category": {
+        "Cell_Phones_and_Accessories": {
+          "n": 4000,
+          "prevalence": 0.03825,
+          "pr_auc": 0.24389085857629295,
+          "roc_auc": 0.7994090973188512,
+          "macro_f1": 0.6421052631578947
+        },
+        "Home_and_Kitchen": {
+          "n": 4000,
+          "prevalence": 0.07275,
+          "pr_auc": 0.33200333579787666,
+          "roc_auc": 0.7862856115754472,
+          "macro_f1": 0.666789258379815
+        },
+        "Office_Products": {
+          "n": 4000,
+          "prevalence": 0.059,
+          "pr_auc": 0.31028563846525714,
+          "roc_auc": 0.8151533709180641,
+          "macro_f1": 0.6707756012103838
+        },
+        "Sports_and_Outdoors": {
+          "n": 4000,
+          "prevalence": 0.07725,
+          "pr_auc": 0.3164096665101002,
+          "roc_auc": 0.7881192685084598,
+          "macro_f1": 0.6561592269313286
+        }
+      },
+      "best_C": 1,
+      "c_grid": [
+        {
+          "C": 0.1,
+          "pr_auc": 0.2891741379713272,
+          "roc_auc": 0.7923384664525421
+        },
+        {
+          "C": 0.3,
+          "pr_auc": 0.29830857581373355,
+          "roc_auc": 0.7969841327684268
+        },
+        {
+          "C": 1,
+          "pr_auc": 0.2985821126325428,
+          "roc_auc": 0.7955180019990732
+        },
+        {
+          "C": 3,
+          "pr_auc": 0.2845977644218372,
+          "roc_auc": 0.7844989845330143
+        },
+        {
+          "C": 10,
+          "pr_auc": 0.25807002413435826,
+          "roc_auc": 0.7643453109108596
+        }
+      ],
+      "n_features": 117007,
+      "top_features": {
+        "positive": [
+          {
+            "feature": "with",
+            "coef": 4.229591622347507
+          },
+          {
+            "feature": "of",
+            "coef": 3.967960645757758
+          },
+          {
+            "feature": "is",
+            "coef": 3.7175599122036447
+          },
+          {
+            "feature": "in",
+            "coef": 3.5546089226848143
+          },
+          {
+            "feature": "and",
+            "coef": 3.5481244892262556
+          },
+          {
+            "feature": "reviews",
+            "coef": 3.120303627458058
+          },
+          {
+            "feature": "or",
+            "coef": 3.0351524230937925
+          },
+          {
+            "feature": "not",
+            "coef": 2.9875116851585224
+          },
+          {
+            "feature": "from",
+            "coef": 2.983662403128598
+          },
+          {
+            "feature": "update",
+            "coef": 2.92203069323206
+          },
+          {
+            "feature": "this",
+            "coef": 2.8761116527577197
+          },
+          {
+            "feature": "are",
+            "coef": 2.8742657700253753
+          },
+          {
+            "feature": "an",
+            "coef": 2.764439033731386
+          },
+          {
+            "feature": "that",
+            "coef": 2.6959168120238677
+          },
+          {
+            "feature": "has",
+            "coef": 2.529250315741298
+          },
+          {
+            "feature": "am",
+            "coef": 2.4928388548504032
+          },
+          {
+            "feature": "at",
+            "coef": 2.447908986735478
+          },
+          {
+            "feature": "to",
+            "coef": 2.4408961853192714
+          },
+          {
+            "feature": "amazon",
+            "coef": 2.429772456835783
+          },
+          {
+            "feature": "on",
+            "coef": 2.4136234607993132
+          }
+        ],
+        "negative": [
+          {
+            "feature": "my phone",
+            "coef": -2.08100308486425
+          },
+          {
+            "feature": "calendar",
+            "coef": -1.9223604924086426
+          },
+          {
+            "feature": "mouse",
+            "coef": -1.78345081712791
+          },
+          {
+            "feature": "durable",
+            "coef": -1.6427297356021229
+          },
+          {
+            "feature": "is fine",
+            "coef": -1.6132349095975267
+          },
+          {
+            "feature": "great but",
+            "coef": -1.540362903544181
+          },
+          {
+            "feature": "the money",
+            "coef": -1.5304742139756298
+          },
+          {
+            "feature": "than that",
+            "coef": -1.4996776629755602
+          },
+          {
+            "feature": "lasts",
+            "coef": -1.4911246639495526
+          },
+          {
+            "feature": "love that",
+            "coef": -1.4341834904071897
+          },
+          {
+            "feature": "product for",
+            "coef": -1.4139189532703993
+          },
+          {
+            "feature": "stand",
+            "coef": -1.4049904537834932
+          },
+          {
+            "feature": "works well",
+            "coef": -1.3692862182128591
+          },
+          {
+            "feature": "perfectly and",
+            "coef": -1.3502120353866496
+          },
+          {
+            "feature": "not bad",
+            "coef": -1.3423835604539598
+          },
+          {
+            "feature": "works",
+            "coef": -1.3080095479088767
+          },
+          {
+            "feature": "than thought",
+            "coef": -1.3072567168052138
+          },
+          {
+            "feature": "need it",
+            "coef": -1.2858768838386208
+          },
+          {
+            "feature": "case was",
+            "coef": -1.2687899044615514
+          },
+          {
+            "feature": "happy with",
+            "coef": -1.2562745647155364
+          }
+        ]
+      }
+    }
+  }
+}

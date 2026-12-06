@@ -2,17 +2,24 @@
 # Unpinned for now: pin exact versions (pip freeze) once the pipeline works.
 torch
 torchvision
-transformers
+transformers>=5
 huggingface_hub
+# NOTE: McAuley-Lab/Amazon-Reviews-2023 uses a loading script; datasets>=4 can't load it. Read the raw files (see reviews_prepare.py scan).
 datasets
 scikit-learn
+joblib
 xgboost
 pandas
+pyarrow
+orjson
 numpy
 pillow
+pillow-heif
 imagehash
 matplotlib
 tqdm
 requests
 jupyter
-streamlit
+# Labeling tool (Stream B): 1.68 is the version its keyboard shortcuts were tested on.
+streamlit>=1.68
+streamlit-image-coordinates

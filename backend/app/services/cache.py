@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ def save(key: str, data: dict[str, Any], cache_dir: str | Path | None = None) ->
     """Write the raw response for `key` (atomic replace). Returns the file path."""
     p = _path(key, cache_dir)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".json.tmp")
+    tmp = p.with_name(f"{p.name}.{uuid.uuid4().hex}.tmp")  # unique per writer: concurrent requests
     tmp.write_text(json.dumps(data), encoding="utf-8")
     tmp.replace(p)
     return p
