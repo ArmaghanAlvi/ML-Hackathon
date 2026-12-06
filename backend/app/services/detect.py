@@ -4,11 +4,13 @@ Owner: Stream C · Roadmap: Stage 1b (detector test), 4c (service)
 Purpose: return product boxes (normalized, contract C1 Box) for an image, or apply the CP1
 fallback (whole image + user-drawn box). Detector choice is recorded in docs/decisions.md.
 
-DETECTOR=none (default): no automatic boxes. The matcher and Lens use the user's box if they sent
-  one, otherwise the whole image. This is the fallback from roadmap 1b and needs no model.
-DETECTOR=yolo: ultralytics YOLO (weights from DETECTOR_WEIGHTS). ultralytics is imported lazily
-  inside the function, never at module level, and only if the team installed
-  backend/requirements-models.txt. If it is missing or fails, we fall back to no boxes.
+`detect` ALWAYS returns at least one box (streams doc C5), highest score first:
+DETECTOR=none (default): a single whole-image box (WHOLE_IMAGE_LABEL, score 1.0). Needs no model.
+DETECTOR=yolo: ultralytics YOLO boxes (weights from DETECTOR_WEIGHTS). ultralytics is imported
+  lazily inside the function, never at module level, and only if the team installed
+  backend/requirements-models.txt. If it is missing, fails, or finds nothing, the whole-image box
+  is returned instead.
+The user's adjusted box (SearchRequest.box) overrides all of these; that happens in pipeline.py.
 
 The crop (`crop_to_box`) is shared with Stream B's evaluation: the app and the real-photo eval
 must score the same crop, with the padding in CROP_PADDING (record it in docs/decisions.md).
@@ -28,6 +30,17 @@ log = logging.getLogger(__name__)
 # COCO classes that are never the product the user means.
 _IGNORE_LABELS = {"person", "dining table", "bed", "couch", "chair", "toilet", "car", "bus", "truck"}
 MIN_SCORE = 0.25
+WHOLE_IMAGE_LABEL = "whole image"
+
+
+def whole_image_box() -> Box:
+    """The fallback box: the full frame. Score 1.0 because it certainly contains the object."""
+    return Box(x=0.0, y=0.0, w=1.0, h=1.0, label=WHOLE_IMAGE_LABEL, score=1.0)
+
+
+def covers_whole_image(box: Box | None) -> bool:
+    """True if cropping to `box` is a no-op (no box, or a box spanning the full frame)."""
+    return box is None or (box.x <= 0.0 and box.y <= 0.0 and box.w >= 1.0 and box.h >= 1.0)
 
 
 @lru_cache(maxsize=1)
@@ -55,21 +68,23 @@ def _detect_yolo(image: Image.Image) -> list[Box]:
 
 
 def detect(image: Image.Image) -> list[Box]:
-    """Detect products in `image`; boxes sorted by score, highest first. [] = use the fallback."""
+    """Detect products in `image`: at least one box, sorted by score, highest first."""
     if get_settings().DETECTOR.lower() != "yolo":
-        return []
+        return [whole_image_box()]
     try:
         boxes = _detect_yolo(image)
     except Exception as e:  # noqa: BLE001 - detector trouble must never break search
         log.warning("detector failed, using whole-image fallback: %s", e)
-        return []
+        return [whole_image_box()]
+    if not boxes:
+        return [whole_image_box()]
     return sorted(boxes, key=lambda b: b.score, reverse=True)
 
 
 def crop_to_box(image: Image.Image, box: Box | None, padding: float | None = None) -> Image.Image:
     """Crop `image` to the normalized `box`, padded by `padding` x box size on each side
     (clamped to the image). box=None returns the whole image."""
-    if box is None:
+    if covers_whole_image(box):
         return image
     pad = get_settings().CROP_PADDING if padding is None else padding
     W, H = image.size
