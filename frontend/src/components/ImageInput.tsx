@@ -86,16 +86,14 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
     setError(null)
     const imageUrl = value.request.image_url?.trim()
     const text = value.request.text?.trim()
-    if (!value.request.image_base64 && !imageUrl && !text) {
-      setError('Add a photo, an image URL, or search text.')
-      return
-    }
-
     if (!value.request.image_base64 && !imageUrl) {
-      onSubmit({
-        request: { text },
-        previewSrc: null,
-      })
+      if (compact && text) {
+        onSubmit({ request: { text }, previewSrc: null })
+      } else {
+        setError(compact
+          ? 'Add a photo, an image URL, or search text.'
+          : 'Add a photo or an image URL, or use the search-by-name box below.')
+      }
       return
     }
 
@@ -134,7 +132,6 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            capture="environment"
             onChange={(event) => {
               const file = event.currentTarget.files?.[0]
               event.currentTarget.value = ''
@@ -161,7 +158,6 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
             <input
               type="file"
               accept="image/*"
-              capture="environment"
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0]
                 event.currentTarget.value = ''

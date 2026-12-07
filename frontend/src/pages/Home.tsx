@@ -3,6 +3,7 @@
 import { useNavigate } from 'react-router-dom'
 import type { Dispatch, SetStateAction } from 'react'
 import ImageInput, { type ImageInputValue } from '../components/ImageInput'
+import TextSearchBox from '../components/TextSearchBox'
 
 interface Props {
   value: ImageInputValue
@@ -33,6 +34,7 @@ export default function Home({ value, onChange, onSearch, loading, error }: Prop
       />
       {loading && <p className="text-sm">Searching…</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
+      <TextSearchBox onSubmit={handleSubmit} disabled={loading} />
     </section>
   )
 }
