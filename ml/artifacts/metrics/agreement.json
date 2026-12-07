@@ -1,0 +1,46 @@
+{
+  "created_at": "2026-12-07T00:49:51+00:00",
+  "pair": [
+    "B",
+    "A"
+  ],
+  "n_skipped": 0,
+  "n_items": 100,
+  "kappa": 0.3772409888658238,
+  "kappa_linear": 0.41343761109136157,
+  "raw_agreement": 0.67,
+  "label_order": [
+    "none",
+    "similar",
+    "identical"
+  ],
+  "confusion": [
+    [
+      0,
+      5,
+      0
+    ],
+    [
+      1,
+      29,
+      18
+    ],
+    [
+      0,
+      9,
+      38
+    ]
+  ],
+  "label_counts": {
+    "B": {
+      "identical": 47,
+      "similar": 48,
+      "none": 5
+    },
+    "A": {
+      "identical": 56,
+      "similar": 43,
+      "none": 1
+    }
+  }
+}

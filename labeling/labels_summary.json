@@ -1,0 +1,30 @@
+{
+  "created_at": "2026-12-07T01:30:50+00:00",
+  "n_labels": 680,
+  "labels": {
+    "identical": 398,
+    "none": 27,
+    "similar": 255
+  },
+  "labels_per_split": {
+    "calibration": {
+      "identical": 118,
+      "none": 12,
+      "similar": 70
+    },
+    "test": {
+      "identical": 280,
+      "similar": 185,
+      "none": 15
+    }
+  },
+  "items_per_labeler": {
+    "B": 291,
+    "B+A": 67,
+    "consensus": 33,
+    "A": 289
+  },
+  "n_consensus": 33,
+  "n_skipped_without_image": 0,
+  "n_unresolved": 0
+}
