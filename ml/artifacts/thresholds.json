@@ -1,5 +1,5 @@
 {
-  "identical": 0.80,
-  "similar": 0.60,
-  "_note": "PLACEHOLDER: replaced in Stage 3e"
+  "identical": 0.875,
+  "similar": 0.84,
+  "_note": "Tuned on calibration photos only (10 photos, 5 objects, 200 candidates; zero-shot SigLIP 2 on query_box crops) by eval_live.py --split calibration; macro-F1 0.367. Evidence: ml/artifacts/metrics/calibration_thresholds.json. Decision: docs/decisions.md, Cutoff ownership (confirmed by Stream A, 2026-12-06)."
 }

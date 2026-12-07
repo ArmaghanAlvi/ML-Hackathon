@@ -76,6 +76,7 @@ The XGBoost re-ranker trains on team labels, so its results are reported **only*
 
 ### Cutoff ownership
 Stream A owns `ml/artifacts/thresholds.json`. Stream B may compute cutoffs from calibration photos only and deliver them with evidence in `ml/artifacts/metrics/calibration_thresholds.json`. The team picks which pair ships at CP3 (Fri 12/4) and logs it here. The evaluation reports both pairs on the test photos.
+- **2026-12-06, shipped pair:** similar = 0.84, identical = 0.875, for zero-shot SigLIP 2 (`MATCHER_BACKEND=siglip`, no trained head). Tuned by `eval_live.py --split calibration` on calibration photos only (10 photos, 5 objects, 200 candidates, query_box crops): macro-F1 0.367, vs 0.247 for labeling every candidate identical. Evidence: `ml/artifacts/metrics/calibration_thresholds.json`. It replaces the 0.80/0.60 placeholder, which was never tuned. Proposed by B, confirmed by A (Sid); committed by B with A's OK, together with a test-fixture fix. **Demo caveat:** the matcher barely separates identical from similar (calibration identical precision 0.58 vs a 59% base rate), so the badge is presented as ranking plus filtering out non-matches, not as a precise label.
 
 ### Change log for this plan
 - 2026-11-28: Online demo images are demo-only and excluded from the real-photo set; the 'demo objects go to test' rule applies to owned objects. Reason: stock images are often the exact image Lens or Amazon already has, so they'd be trivially easy and possibly in the training catalog. Made before any real-photo results.
