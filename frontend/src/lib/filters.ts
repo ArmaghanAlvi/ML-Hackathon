@@ -268,7 +268,13 @@ export function filterAndRankCandidates(
 
   const ranking = topKLists(rankInputs(filtered))
   const originalOrder = new Map(filtered.map((candidate, index) => [candidate.id, index]))
+  const labelOrder = { identical: 0, similar: 1, none: 2 } as const
   const sorted = filtered.slice().sort((left, right) => {
+    if (left.match_label != null && right.match_label != null) {
+      const labelComparison = labelOrder[left.match_label] - labelOrder[right.match_label]
+      if (labelComparison !== 0) return labelComparison
+    }
+
     let order = 0
     if (filters.sortBy === 'price') {
       order = compareNullable(left.price, right.price, false)

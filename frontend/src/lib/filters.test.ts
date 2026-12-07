@@ -98,6 +98,37 @@ describe('candidate filters and ranking', () => {
       .toEqual(['high', 'low', 'unpriced', 'no-reviews'])
   })
 
+  it('orders image matches before similar products and other results, sorting within each label', () => {
+    const candidates = [
+      candidate({ id: 'similar-expensive', price: 40, match_label: 'similar' }),
+      candidate({ id: 'none-cheap', price: 1, match_label: 'none' }),
+      candidate({ id: 'identical-expensive', price: 90, match_label: 'identical' }),
+      candidate({ id: 'similar-cheap', price: 10, match_label: 'similar' }),
+      candidate({ id: 'identical-cheap', price: 5, match_label: 'identical' }),
+      candidate({ id: 'none-expensive', price: 50, match_label: 'none' }),
+    ]
+
+    expect(filterAndRankCandidates(candidates, filters({ sortBy: 'price' })).candidates.map(({ id }) => id))
+      .toEqual([
+        'identical-cheap',
+        'identical-expensive',
+        'similar-cheap',
+        'similar-expensive',
+        'none-cheap',
+        'none-expensive',
+      ])
+  })
+
+  it('keeps the existing selected sort for null-labeled text-mode candidates', () => {
+    const candidates = [
+      candidate({ id: 'more-expensive', price: 40, match_label: null, match_score: null }),
+      candidate({ id: 'less-expensive', price: 10, match_label: null, match_score: null }),
+    ]
+
+    expect(filterAndRankCandidates(candidates, filters({ sortBy: 'price' })).candidates.map(({ id }) => id))
+      .toEqual(['less-expensive', 'more-expensive'])
+  })
+
   it('recomputes ranking lists from the filtered candidate set', () => {
     const candidates = [
       candidate({ id: 'amazon', price: 10, source: 'Amazon.com - Seller' }),

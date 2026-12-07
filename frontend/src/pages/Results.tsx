@@ -129,6 +129,9 @@ export default function Results({ value, onChange, onSearch, result, loading, er
     : null
   const filteredCandidates = filtered?.candidates ?? []
   const visibleCandidates = filteredCandidates.slice(0, visibleCount)
+  const visibleOtherCandidates = visibleCandidates.filter((candidate) => candidate.match_label === 'none')
+  const otherResultCount = filteredCandidates.filter((candidate) => candidate.match_label === 'none').length
+  const visibleMainCandidates = visibleCandidates.filter((candidate) => candidate.match_label !== 'none')
   const updateFilters = (changes: Partial<CandidateFilters>) => {
     setItemState((current) => {
       const currentState = current.result === result ? current : createItemState(result)
@@ -398,7 +401,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                           onChange={(event) => updateFilters({ identicalOnly: event.currentTarget.checked })}
                           className="h-4 w-4"
                         />
-                        <span>Identical items only</span>
+                        <span>Likely matches only</span>
                       </label>
                     )}
                     <button
@@ -420,8 +423,29 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                       : 'No items match these filters.'}
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {visibleCandidates.map((candidate) => <ProductCard key={candidate.id} candidate={candidate} />)}
+                  <div className="space-y-4">
+                    {visibleMainCandidates.length > 0 && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {visibleMainCandidates.map((candidate) => (
+                          <ProductCard key={candidate.id} candidate={candidate} />
+                        ))}
+                      </div>
+                    )}
+                    {visibleOtherCandidates.length > 0 && otherResultCount > 0 && (
+                      <details className="space-y-3">
+                        <summary
+                          title="Not matched to your photo. May include listings we couldn't check."
+                          className="cursor-pointer text-lg font-semibold"
+                        >
+                          Other results ({otherResultCount})
+                        </summary>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          {visibleOtherCandidates.map((candidate) => (
+                            <ProductCard key={candidate.id} candidate={candidate} />
+                          ))}
+                        </div>
+                      </details>
+                    )}
                   </div>
                 )}
                 {visibleCandidates.length < filteredCandidates.length && (
