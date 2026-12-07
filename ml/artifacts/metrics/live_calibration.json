@@ -1,0 +1,522 @@
+{
+  "split": "calibration",
+  "test_run": false,
+  "run_number": null,
+  "synthetic": false,
+  "created_at": "2026-12-07T02:12:02+00:00",
+  "git_head": "a949da884d29101079fc27df198cda56fe1bce37",
+  "reason": null,
+  "warnings": [
+    "ml/artifacts/thresholds.json is still a placeholder, so results at the validation cutoffs mean nothing",
+    "`matcher` gives the same scores as `siglip_zeroshot`, so comparing them means nothing"
+  ],
+  "counts": {
+    "photos": 10,
+    "objects": 5,
+    "candidates": 200,
+    "candidates_without_image": 0,
+    "candidates_without_label": 0
+  },
+  "config": {
+    "methods": [
+      "lens",
+      "resnet50",
+      "siglip_zeroshot",
+      "matcher"
+    ],
+    "matcher": {
+      "backend": "siglip",
+      "weights_sha256": null,
+      "weights_dir": null
+    },
+    "crop_padding": 0.05,
+    "thresholds_path": "ml/artifacts/thresholds.json",
+    "thresholds": {
+      "identical": 0.8,
+      "similar": 0.6,
+      "_note": "PLACEHOLDER: replaced in Stage 3e"
+    },
+    "calibration_cutoffs": {
+      "matcher": {
+        "similar": 0.84,
+        "identical": 0.875,
+        "macro_f1": 0.36686797844015845,
+        "identical_precision": 0.5819209039548022,
+        "identical_recall": 0.8728813559322034,
+        "confusion": [
+          [
+            3,
+            1,
+            8
+          ],
+          [
+            1,
+            3,
+            66
+          ],
+          [
+            2,
+            13,
+            103
+          ]
+        ]
+      },
+      "siglip_zeroshot": {
+        "similar": 0.84,
+        "identical": 0.875,
+        "macro_f1": 0.36686797844015845,
+        "identical_precision": 0.5819209039548022,
+        "identical_recall": 0.8728813559322034,
+        "confusion": [
+          [
+            3,
+            1,
+            8
+          ],
+          [
+            1,
+            3,
+            66
+          ],
+          [
+            2,
+            13,
+            103
+          ]
+        ]
+      }
+    }
+  },
+  "n_ranked_photos": 10,
+  "n_photos_nothing_relevant": 0,
+  "bootstrap": {
+    "unit": "object_id",
+    "resamples": 1000,
+    "seed": 0,
+    "interval": "95% percentile",
+    "skipped_resamples": 0
+  },
+  "methods": {
+    "lens": {
+      "ndcg3": {
+        "mean": 0.8415728320675424,
+        "ci": [
+          0.6979497596833781,
+          0.9851959044517067
+        ]
+      },
+      "hit1": {
+        "mean": 0.9,
+        "ci": [
+          0.7,
+          1.0
+        ]
+      },
+      "p3_identical": {
+        "mean": 0.6666666666666666,
+        "ci": [
+          0.36666666666666664,
+          0.9666666666666666
+        ]
+      }
+    },
+    "resnet50": {
+      "ndcg3": {
+        "mean": 0.8030721273977243,
+        "ci": [
+          0.6030721273977244,
+          1.0
+        ]
+      },
+      "hit1": {
+        "mean": 0.6,
+        "ci": [
+          0.2,
+          1.0
+        ]
+      },
+      "p3_identical": {
+        "mean": 0.6333333333333333,
+        "ci": [
+          0.2333333333333333,
+          1.0
+        ]
+      }
+    },
+    "siglip_zeroshot": {
+      "ndcg3": {
+        "mean": 0.8280953946797631,
+        "ci": [
+          0.6664099610932717,
+          0.988268031849431
+        ]
+      },
+      "hit1": {
+        "mean": 0.6,
+        "ci": [
+          0.2,
+          1.0
+        ]
+      },
+      "p3_identical": {
+        "mean": 0.6333333333333333,
+        "ci": [
+          0.26666666666666666,
+          0.9666666666666666
+        ]
+      }
+    },
+    "matcher": {
+      "ndcg3": {
+        "mean": 0.8280953946797631,
+        "ci": [
+          0.6664099610932717,
+          0.988268031849431
+        ]
+      },
+      "hit1": {
+        "mean": 0.6,
+        "ci": [
+          0.2,
+          1.0
+        ]
+      },
+      "p3_identical": {
+        "mean": 0.6333333333333333,
+        "ci": [
+          0.26666666666666666,
+          0.9666666666666666
+        ]
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "method": "matcher",
+      "baseline": "lens",
+      "primary": true,
+      "ndcg3": {
+        "difference": -0.01347743738777929,
+        "ci": [
+          -0.06752491730252885,
+          0.03575244589203519
+        ],
+        "verdict": "no clear difference"
+      },
+      "hit1": {
+        "difference": -0.30000000000000004,
+        "ci": [
+          -0.7,
+          0.0
+        ],
+        "verdict": "no clear difference"
+      },
+      "p3_identical": {
+        "difference": -0.033333333333333326,
+        "ci": [
+          -0.2,
+          0.1333333333333333
+        ],
+        "verdict": "no clear difference"
+      }
+    },
+    {
+      "method": "matcher",
+      "baseline": "siglip_zeroshot",
+      "primary": true,
+      "ndcg3": {
+        "difference": 0.0,
+        "ci": [
+          0.0,
+          0.0
+        ],
+        "verdict": "no clear difference"
+      },
+      "hit1": {
+        "difference": 0.0,
+        "ci": [
+          0.0,
+          0.0
+        ],
+        "verdict": "no clear difference"
+      },
+      "p3_identical": {
+        "difference": 0.0,
+        "ci": [
+          0.0,
+          0.0
+        ],
+        "verdict": "no clear difference"
+      }
+    },
+    {
+      "method": "resnet50",
+      "baseline": "lens",
+      "primary": false,
+      "ndcg3": {
+        "difference": -0.03850070466981814,
+        "ci": [
+          -0.1144802269283518,
+          0.029608191096586522
+        ],
+        "verdict": "no clear difference"
+      },
+      "hit1": {
+        "difference": -0.30000000000000004,
+        "ci": [
+          -0.7,
+          0.0
+        ],
+        "verdict": "no clear difference"
+      },
+      "p3_identical": {
+        "difference": -0.033333333333333326,
+        "ci": [
+          -0.19999999999999996,
+          0.09999999999999998
+        ],
+        "verdict": "no clear difference"
+      }
+    },
+    {
+      "method": "siglip_zeroshot",
+      "baseline": "lens",
+      "primary": false,
+      "ndcg3": {
+        "difference": -0.01347743738777929,
+        "ci": [
+          -0.06752491730252885,
+          0.03575244589203519
+        ],
+        "verdict": "no clear difference"
+      },
+      "hit1": {
+        "difference": -0.30000000000000004,
+        "ci": [
+          -0.7,
+          0.0
+        ],
+        "verdict": "no clear difference"
+      },
+      "p3_identical": {
+        "difference": -0.033333333333333326,
+        "ci": [
+          -0.2,
+          0.1333333333333333
+        ],
+        "verdict": "no clear difference"
+      }
+    }
+  ],
+  "retrieval_ceiling": {
+    "identical": {
+      "share": 1.0,
+      "ci": [
+        1.0,
+        1.0
+      ]
+    },
+    "identical_or_similar": {
+      "share": 1.0,
+      "ci": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "best_possible_hit1": 1.0,
+  "subgroups": {
+    "demo objects": {
+      "n_photos": 0
+    },
+    "other objects": {
+      "n_photos": 10,
+      "lens": {
+        "ndcg3": 0.8415728320675424,
+        "hit1": 0.9
+      },
+      "resnet50": {
+        "ndcg3": 0.8030721273977243,
+        "hit1": 0.6
+      },
+      "siglip_zeroshot": {
+        "ndcg3": 0.8280953946797631,
+        "hit1": 0.6
+      },
+      "matcher": {
+        "ndcg3": 0.8280953946797631,
+        "hit1": 0.6
+      }
+    },
+    "clean photos": {
+      "n_photos": 5,
+      "lens": {
+        "ndcg3": 0.8329129913146979,
+        "hit1": 0.8
+      },
+      "resnet50": {
+        "ndcg3": 0.8428994902280562,
+        "hit1": 0.6
+      },
+      "siglip_zeroshot": {
+        "ndcg3": 0.8663634265291942,
+        "hit1": 0.6
+      },
+      "matcher": {
+        "ndcg3": 0.8663634265291942,
+        "hit1": 0.6
+      }
+    },
+    "hard photos": {
+      "n_photos": 5,
+      "lens": {
+        "ndcg3": 0.8502326728203868,
+        "hit1": 1.0
+      },
+      "resnet50": {
+        "ndcg3": 0.7632447645673924,
+        "hit1": 0.6
+      },
+      "siglip_zeroshot": {
+        "ndcg3": 0.7898273628303321,
+        "hit1": 0.6
+      },
+      "matcher": {
+        "ndcg3": 0.7898273628303321,
+        "hit1": 0.6
+      }
+    },
+    "Cell_Phones_and_Accessories": {
+      "n_photos": 2,
+      "lens": {
+        "ndcg3": 0.6173196815056892,
+        "hit1": 0.5
+      },
+      "resnet50": {
+        "ndcg3": 0.5153606369886217,
+        "hit1": 0.0
+      },
+      "siglip_zeroshot": {
+        "ndcg3": 0.6326803184943108,
+        "hit1": 0.0
+      },
+      "matcher": {
+        "ndcg3": 0.6326803184943108,
+        "hit1": 0.0
+      }
+    },
+    "Home_and_Kitchen": {
+      "n_photos": 4,
+      "lens": {
+        "ndcg3": 0.7952722394160114,
+        "hit1": 1.0
+      },
+      "resnet50": {
+        "ndcg3": 0.75,
+        "hit1": 0.5
+      },
+      "siglip_zeroshot": {
+        "ndcg3": 0.7832282478286745,
+        "hit1": 0.5
+      },
+      "matcher": {
+        "ndcg3": 0.7832282478286745,
+        "hit1": 0.5
+      }
+    },
+    "Office_Products": {
+      "n_photos": 2,
+      "lens": {
+        "ndcg3": 1.0,
+        "hit1": 1.0
+      },
+      "resnet50": {
+        "ndcg3": 1.0,
+        "hit1": 1.0
+      },
+      "siglip_zeroshot": {
+        "ndcg3": 1.0,
+        "hit1": 1.0
+      },
+      "matcher": {
+        "ndcg3": 1.0,
+        "hit1": 1.0
+      }
+    },
+    "Sports_and_Outdoors": {
+      "n_photos": 2,
+      "lens": {
+        "ndcg3": 1.0,
+        "hit1": 1.0
+      },
+      "resnet50": {
+        "ndcg3": 1.0,
+        "hit1": 1.0
+      },
+      "siglip_zeroshot": {
+        "ndcg3": 0.9413401592471554,
+        "hit1": 1.0
+      },
+      "matcher": {
+        "ndcg3": 0.9413401592471554,
+        "hit1": 1.0
+      }
+    }
+  },
+  "classification": {
+    "matcher, calibration cutoffs": {
+      "similar": 0.84,
+      "identical": 0.875,
+      "macro_f1": 0.36686797844015845,
+      "identical_precision": 0.5819209039548022,
+      "identical_recall": 0.8728813559322034,
+      "confusion": [
+        [
+          3,
+          1,
+          8
+        ],
+        [
+          1,
+          3,
+          66
+        ],
+        [
+          2,
+          13,
+          103
+        ]
+      ]
+    },
+    "siglip_zeroshot, calibration cutoffs": {
+      "similar": 0.84,
+      "identical": 0.875,
+      "macro_f1": 0.36686797844015845,
+      "identical_precision": 0.5819209039548022,
+      "identical_recall": 0.8728813559322034,
+      "confusion": [
+        [
+          3,
+          1,
+          8
+        ],
+        [
+          1,
+          3,
+          66
+        ],
+        [
+          2,
+          13,
+          103
+        ]
+      ]
+    }
+  },
+  "seconds": {
+    "lens": 0.0,
+    "resnet50": 15.8,
+    "siglip_zeroshot": 9.2,
+    "matcher": 6.0
+  }
+}

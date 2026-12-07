@@ -1,0 +1,68 @@
+{
+  "created_at": "2026-12-07T02:12:02+00:00",
+  "git_head": "a949da884d29101079fc27df198cda56fe1bce37",
+  "split": "calibration",
+  "matcher": {
+    "backend": "siglip",
+    "weights_sha256": null
+  },
+  "cutoffs": {
+    "matcher": {
+      "similar": 0.84,
+      "identical": 0.875,
+      "macro_f1": 0.36686797844015845,
+      "identical_precision": 0.5819209039548022,
+      "identical_recall": 0.8728813559322034,
+      "confusion": [
+        [
+          3,
+          1,
+          8
+        ],
+        [
+          1,
+          3,
+          66
+        ],
+        [
+          2,
+          13,
+          103
+        ]
+      ]
+    },
+    "siglip_zeroshot": {
+      "similar": 0.84,
+      "identical": 0.875,
+      "macro_f1": 0.36686797844015845,
+      "identical_precision": 0.5819209039548022,
+      "identical_recall": 0.8728813559322034,
+      "confusion": [
+        [
+          3,
+          1,
+          8
+        ],
+        [
+          1,
+          3,
+          66
+        ],
+        [
+          2,
+          13,
+          103
+        ]
+      ]
+    }
+  },
+  "counts": {
+    "photos": 10,
+    "objects": 5,
+    "candidates": 200,
+    "candidates_without_image": 0,
+    "candidates_without_label": 0
+  },
+  "grid": "similar <= identical, both 0 to 1 in steps of 0.005; highest 3-class macro-F1 over all candidates",
+  "tie_rule": "the best pair closest (Euclidean) to the mean of all best pairs"
+}
