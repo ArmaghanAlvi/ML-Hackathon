@@ -12,14 +12,19 @@ import ValueScatter from '../components/ValueScatter'
 import { USE_MOCKS } from '../api/client'
 import { mergeStandIns } from '../dev/mergeStandIns'
 import type { DevCandidate, DevSearchResponse } from '../dev/types'
-import type { Condition } from '../types/api'
 import type { SearchResponse } from '../types/api'
 import {
   DEFAULT_CANDIDATE_FILTERS,
   filterAndRankCandidates,
+  formatNumericBound,
+  getCandidateFilterBounds,
+  getConditionOptions,
   getSellerOptions,
   hasConditionOptions,
+  validateNumericFilterInput,
+  type CandidateFilterBounds,
   type CandidateFilters,
+  type NumericFilterKey,
 } from '../lib/filters'
 
 interface SearchResult {
@@ -36,47 +41,76 @@ interface Props {
   error: string | null
 }
 
-function parseNumber(value: string): number | null {
-  if (value.trim() === '') return null
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
+interface NumericInputDraft {
+  value: string
+  error: string | null
+  hadError: boolean
+}
+
+type NumericInputDrafts = Record<NumericFilterKey, NumericInputDraft>
+
+interface ItemState {
+  result: SearchResult | null
+  filters: CandidateFilters
+  visibleCount: number
+  numericInputs: NumericInputDrafts
+}
+
+const NUMERIC_FIELDS: Record<NumericFilterKey, {
+  otherField: NumericFilterKey
+  boundsKey: keyof CandidateFilterBounds
+}> = {
+  minPrice: { otherField: 'maxPrice', boundsKey: 'price' },
+  maxPrice: { otherField: 'minPrice', boundsKey: 'price' },
+  minRating: { otherField: 'maxRating', boundsKey: 'rating' },
+  maxRating: { otherField: 'minRating', boundsKey: 'rating' },
+  minReviewCount: { otherField: 'maxReviewCount', boundsKey: 'reviewCount' },
+  maxReviewCount: { otherField: 'minReviewCount', boundsKey: 'reviewCount' },
+}
+
+const NUMERIC_RANGES = [
+  { label: 'Price', boundsKey: 'price', minField: 'minPrice', maxField: 'maxPrice', inputMode: 'decimal', step: '0.01' },
+  { label: 'Rating', boundsKey: 'rating', minField: 'minRating', maxField: 'maxRating', inputMode: 'decimal', step: '0.1' },
+  { label: 'Review count', boundsKey: 'reviewCount', minField: 'minReviewCount', maxField: 'maxReviewCount', inputMode: 'numeric', step: '1' },
+] as const
+
+function createItemState(result: SearchResult | null): ItemState {
+  const emptyInput = (): NumericInputDraft => ({ value: '', error: null, hadError: false })
+  const conditions = getConditionOptions(result?.response.candidates ?? [])
+  return {
+    result,
+    filters: { ...DEFAULT_CANDIDATE_FILTERS, condition: conditions },
+    visibleCount: 10,
+    numericInputs: {
+      minPrice: emptyInput(),
+      maxPrice: emptyInput(),
+      minRating: emptyInput(),
+      maxRating: emptyInput(),
+      minReviewCount: emptyInput(),
+      maxReviewCount: emptyInput(),
+    },
+  }
 }
 
 export default function Results({ value, onChange, onSearch, result, loading, error }: Props) {
   const [activeTab, setActiveTab] = useState<'items' | 'suggestions'>('items')
   const [selectedSuggestion, setSelectedSuggestion] = useState<number | null>(null)
-  const [itemState, setItemState] = useState<{
-    queryId: string | null
-    filters: CandidateFilters
-    visibleCount: number
-  }>({
-    queryId: null,
-    filters: { ...DEFAULT_CANDIDATE_FILTERS },
-    visibleCount: 10,
-  })
+  const [itemState, setItemState] = useState<ItemState>(() => createItemState(null))
   // Sample stand-ins (extra "none" products, suggestion chips) only in mock mode, never in live results.
   const response: DevSearchResponse | null = result
     ? USE_MOCKS
       ? result.response.mode === 'text' ? result.response : mergeStandIns(result.response)
       : result.response
     : null
-  const queryId = response ? `${response.query_id}:${response.mode}` : null
-  const currentItemState = itemState.queryId === queryId
+  const currentItemState = itemState.result === result
     ? itemState
-    : {
-        queryId,
-        filters: { ...DEFAULT_CANDIDATE_FILTERS },
-        visibleCount: 10,
-      }
-  const { filters, visibleCount } = currentItemState
+    : createItemState(result)
+  const { filters, visibleCount, numericInputs } = currentItemState
   const isTextMode = response?.mode === 'text'
   const imageSrc = result?.imageSrc ?? null
   const suggestions = response?.suggestions ?? []
+  const filterBounds = getCandidateFilterBounds(response?.candidates ?? [])
   const sellerOptions = getSellerOptions(response?.candidates ?? [])
-  const sellerGroups = sellerOptions.reduce<Record<string, typeof sellerOptions>>((groups, option) => {
-    ;(groups[option.group] ??= []).push(option)
-    return groups
-  }, {})
   const filtered = response
     ? filterAndRankCandidates(response.candidates, filters)
     : null
@@ -97,11 +131,55 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   const visibleCandidates = filteredCandidates.slice(0, visibleCount)
   const updateFilters = (changes: Partial<CandidateFilters>) => {
     setItemState((current) => {
-      const currentFilters = current.queryId === queryId ? current.filters : DEFAULT_CANDIDATE_FILTERS
+      const currentState = current.result === result ? current : createItemState(result)
       return {
-        queryId,
-        filters: { ...currentFilters, ...changes },
+        ...currentState,
+        filters: { ...currentState.filters, ...changes },
         visibleCount: 10,
+      }
+    })
+  }
+  const updateNumericDraft = (field: NumericFilterKey, value: string) => {
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      const previous = currentState.numericInputs[field]
+      return {
+        ...currentState,
+        numericInputs: {
+          ...currentState.numericInputs,
+          [field]: {
+            value,
+            error: null,
+            hadError: previous.hadError || previous.error != null,
+          },
+        },
+      }
+    })
+  }
+  const validateNumericDraft = (field: NumericFilterKey) => {
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      const draft = currentState.numericInputs[field]
+      const fieldConfig = NUMERIC_FIELDS[field]
+      const validation = validateNumericFilterInput(
+        draft.value,
+        field,
+        filterBounds[fieldConfig.boundsKey],
+        currentState.filters[fieldConfig.otherField],
+        draft.hadError,
+      )
+      return {
+        ...currentState,
+        filters: { ...currentState.filters, [field]: validation.value },
+        visibleCount: 10,
+        numericInputs: {
+          ...currentState.numericInputs,
+          [field]: {
+            value: validation.displayValue,
+            error: validation.error,
+            hadError: validation.hadError,
+          },
+        },
       }
     })
   }
@@ -187,93 +265,130 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                         <option value="price">Price: low to high</option>
                         <option value="adjusted_rating">Adjusted rating: high to low</option>
                         {!isTextMode && <option value="match_score">Match score: high to low</option>}
+                        <option value="review_count">Review count: high to low</option>
                       </select>
                     </label>
                     <label className="space-y-1 text-sm">
                       <span className="block font-medium">Seller</span>
-                      <select
-                        value={filters.seller ?? ''}
-                        onChange={(event) => updateFilters({ seller: event.currentTarget.value || null })}
-                        className="w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-                      >
-                        <option value="">All sellers</option>
-                        {Object.entries(sellerGroups).map(([group, options]) => (
-                          <optgroup key={group} label={group}>
-                            {options.map((option) => (
-                              <option key={option.value} value={option.value}>{option.label}</option>
+                      <details className="rounded border border-slate-300 dark:border-slate-700">
+                        <summary className="cursor-pointer px-3 py-2">
+                          {filters.sellers.length === 0
+                            ? 'All sellers'
+                            : `${filters.sellers.length} seller${filters.sellers.length === 1 ? '' : 's'} selected`}
+                        </summary>
+                        <div className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-800">
+                          <div className="flex gap-3 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => updateFilters({ sellers: sellerOptions.map((option) => option.key) })}
+                              className="font-medium text-sky-700 underline dark:text-sky-400"
+                            >
+                              Select all
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateFilters({ sellers: [] })}
+                              className="font-medium text-sky-700 underline dark:text-sky-400"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                          <div className="max-h-48 space-y-1 overflow-y-auto">
+                            {sellerOptions.map((option) => (
+                              <label key={option.key} className="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={filters.sellers.includes(option.key)}
+                                  onChange={(event) => {
+                                    const next = new Set(filters.sellers)
+                                    if (event.currentTarget.checked) next.add(option.key)
+                                    else next.delete(option.key)
+                                    updateFilters({ sellers: [...next] })
+                                  }}
+                                  className="h-4 w-4"
+                                />
+                                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                                <span className="text-slate-500">{option.count}</span>
+                              </label>
                             ))}
-                          </optgroup>
-                        ))}
-                      </select>
+                          </div>
+                        </div>
+                      </details>
                     </label>
-                    <fieldset className="space-y-1 text-sm">
-                      <legend className="font-medium">Price range</legend>
-                      <div className="flex gap-2">
-                        <label className="min-w-0 flex-1">
-                          <span className="sr-only">Minimum price</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            placeholder="Min"
-                            value={filters.minPrice ?? ''}
-                            onChange={(event) => updateFilters({ minPrice: parseNumber(event.currentTarget.value) })}
-                            className="w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-                          />
-                        </label>
-                        <label className="min-w-0 flex-1">
-                          <span className="sr-only">Maximum price</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            placeholder="Max"
-                            value={filters.maxPrice ?? ''}
-                            onChange={(event) => updateFilters({ maxPrice: parseNumber(event.currentTarget.value) })}
-                            className="w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-                          />
-                        </label>
-                      </div>
-                    </fieldset>
-                    <label className="space-y-1 text-sm">
-                      <span className="block font-medium">Minimum rating</span>
-                      <input
-                        type="number"
-                        min="0"
-                        max="5"
-                        step="0.1"
-                        placeholder="Any rating"
-                        value={filters.minRating ?? ''}
-                        onChange={(event) => updateFilters({ minRating: parseNumber(event.currentTarget.value) })}
-                        className="w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-                      />
-                    </label>
-                    <label className="space-y-1 text-sm">
-                      <span className="block font-medium">Minimum review count</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        placeholder="Any count"
-                        value={filters.minReviewCount ?? ''}
-                        onChange={(event) => updateFilters({ minReviewCount: parseNumber(event.currentTarget.value) })}
-                        className="w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-                      />
-                    </label>
+                    {NUMERIC_RANGES.map((range) => {
+                      const numericBounds = filterBounds[range.boundsKey]
+                      return (
+                        <fieldset key={range.boundsKey} className="space-y-2 text-sm">
+                          <legend className="font-medium">{range.label}</legend>
+                          <p className="text-xs text-slate-600 dark:text-slate-400">
+                            {formatNumericBound(numericBounds.min, range.boundsKey)} to{' '}
+                            {formatNumericBound(numericBounds.max, range.boundsKey)}
+                          </p>
+                          <div className="flex gap-2">
+                            {([
+                              { field: range.minField, label: 'Min', bound: numericBounds.min },
+                              { field: range.maxField, label: 'Max', bound: numericBounds.max },
+                            ] as const).map(({ field, label, bound }) => {
+                              const draft = numericInputs[field]
+                              const errorId = `${field}-error`
+                              return (
+                                <label key={field} className="min-w-0 flex-1 space-y-1">
+                                  <span className="block text-xs">{label}</span>
+                                  <input
+                                    type="text"
+                                    inputMode={range.inputMode}
+                                    step={range.step}
+                                    aria-label={`${label} ${range.label.toLowerCase()}`}
+                                    aria-invalid={Boolean(draft.error)}
+                                    aria-describedby={draft.error ? errorId : undefined}
+                                    placeholder={formatNumericBound(bound, range.boundsKey)}
+                                    value={draft.value}
+                                    onChange={(event) => updateNumericDraft(field, event.currentTarget.value)}
+                                    onBlur={() => validateNumericDraft(field)}
+                                    onKeyDown={(event) => {
+                                      if (event.key === 'Enter') {
+                                        event.preventDefault()
+                                        validateNumericDraft(field)
+                                      }
+                                    }}
+                                    className={`w-full rounded border bg-white px-3 py-2 dark:bg-slate-900 ${draft.error
+                                      ? 'border-red-600 dark:border-red-400'
+                                      : 'border-slate-300 dark:border-slate-700'}`}
+                                  />
+                                  {draft.error && (
+                                    <span id={errorId} role="alert" className="block text-xs text-red-600 dark:text-red-400">
+                                      {draft.error}
+                                    </span>
+                                  )}
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </fieldset>
+                      )
+                    })}
                     {response && hasConditionOptions(response.candidates) && (
-                      <label className="space-y-1 text-sm">
-                        <span className="block font-medium">Condition</span>
-                        <select
-                          value={filters.condition ?? ''}
-                          onChange={(event) => updateFilters({ condition: (event.currentTarget.value || null) as Condition | null })}
-                          className="w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-                        >
-                          <option value="">All conditions</option>
-                          {(['new', 'used', 'refurbished'] as const)
-                            .filter((condition) => response.candidates.some((candidate) => candidate.condition === condition))
-                            .map((condition) => <option key={condition} value={condition}>{condition}</option>)}
-                        </select>
-                      </label>
+                      <fieldset className="space-y-1 text-sm">
+                        <legend className="font-medium">Condition</legend>
+                        {getConditionOptions(response.candidates).map((condition) => (
+                          <label key={condition} className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={filters.condition.includes(condition)}
+                              onChange={(event) => {
+                                const next = new Set(filters.condition)
+                                if (event.currentTarget.checked) next.add(condition)
+                                else next.delete(condition)
+                                updateFilters({ condition: [...next] })
+                              }}
+                              className="h-4 w-4"
+                            />
+                            <span>{condition === 'not_stated'
+                              ? 'Not stated'
+                              : `${condition[0].toUpperCase()}${condition.slice(1)}`}</span>
+                          </label>
+                        ))}
+                      </fieldset>
                     )}
                     {!isTextMode && (
                       <label className="flex items-center gap-2 self-end pb-2 text-sm">
@@ -288,7 +403,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                     )}
                     <button
                       type="button"
-                      onClick={() => updateFilters({ ...DEFAULT_CANDIDATE_FILTERS })}
+                      onClick={() => setItemState(createItemState(result))}
                       className="self-end justify-self-start pb-2 text-sm font-medium text-sky-700 underline dark:text-sky-400"
                     >
                       Clear filters
@@ -299,7 +414,11 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                   Showing {visibleCandidates.length} of {filteredCandidates.length} items
                 </p>
                 {visibleCandidates.length === 0 ? (
-                  <p className="text-sm text-slate-500">No items match these filters.</p>
+                  <p className="text-sm text-slate-500">
+                    {filters.condition.length === 0
+                      ? 'Select at least one condition.'
+                      : 'No items match these filters.'}
+                  </p>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {visibleCandidates.map((candidate) => <ProductCard key={candidate.id} candidate={candidate} />)}
@@ -308,10 +427,12 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                 {visibleCandidates.length < filteredCandidates.length && (
                   <button
                     type="button"
-                    onClick={() => setItemState((current) => ({
-                      ...currentItemState,
-                      visibleCount: (current.queryId === queryId ? current.visibleCount : 10) + 10,
-                    }))}
+                    onClick={() => setItemState((current) => {
+                      const currentState = current.result === result
+                        ? current
+                        : createItemState(result)
+                      return { ...currentState, visibleCount: currentState.visibleCount + 10 }
+                    })}
                     className="rounded border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
                   >
                     Show more
