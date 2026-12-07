@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { Candidate, SearchResponse } from '../types/api'
 import { topKLists, type RankInput } from '../lib/ranking'
+import ProductCard from './ProductCard'
 
 const WIDTH = 640
 const HEIGHT = 360
@@ -13,12 +14,20 @@ interface PlotCandidate {
   adjustedRating: number
 }
 
+interface TooltipState {
+  candidate: Candidate
+  left: number
+  top: number
+}
+
 function formatPrice(price: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price)
 }
 
 export default function ValueScatter({ response }: { response: SearchResponse }) {
   const [weight, setWeight] = useState(0.5)
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null)
+  const [pinnedTooltipId, setPinnedTooltipId] = useState<string | null>(null)
   const eligible = response.candidates.filter(
     (candidate) =>
       (response.mode === 'text' ||
@@ -68,6 +77,24 @@ export default function ValueScatter({ response }: { response: SearchResponse })
   const bestValueTopThree = ranked.best_value
     .map((id) => candidatesById.get(id))
     .filter((candidate): candidate is Candidate => candidate !== undefined)
+
+  function showTooltip(candidate: Candidate, x: number, y: number) {
+    const gap = 16
+    const margin = 8
+    const width = Math.min(320, window.innerWidth - margin * 2)
+    const height = Math.min(288, window.innerHeight - margin * 2)
+    const left = x + gap + width <= window.innerWidth - margin
+      ? x + gap
+      : x - gap - width
+    const top = y + gap + height <= window.innerHeight - margin
+      ? y + gap
+      : y - gap - height
+    setTooltip({
+      candidate,
+      left: Math.max(margin, Math.min(left, window.innerWidth - width - margin)),
+      top: Math.max(margin, Math.min(top, window.innerHeight - height - margin)),
+    })
+  }
 
   return (
     <section className="space-y-4 rounded border border-slate-200 p-4 dark:border-slate-800">
@@ -137,11 +164,36 @@ export default function ValueScatter({ response }: { response: SearchResponse })
                 fill={frontier.has(candidate.id) ? '#16a34a' : '#0284c7'}
                 stroke={frontier.has(candidate.id) ? '#14532d' : '#0c4a6e'}
                 strokeWidth={frontier.has(candidate.id) ? 2 : 1}
+                tabIndex={0}
+                role="img"
+                aria-label={`${candidate.title}, ${formatPrice(candidate.price!)}; adjusted rating ${adjustedRating.toFixed(2)}`}
+                onPointerEnter={(event) => showTooltip(candidate, event.clientX, event.clientY)}
+                onPointerMove={(event) => {
+                  if (event.pointerType !== 'touch') showTooltip(candidate, event.clientX, event.clientY)
+                }}
+                onPointerLeave={() => {
+                  if (pinnedTooltipId !== candidate.id) setTooltip(null)
+                }}
+                onPointerDown={(event) => {
+                  if (event.pointerType !== 'touch') return
+                  event.preventDefault()
+                  if (pinnedTooltipId === candidate.id) {
+                    setPinnedTooltipId(null)
+                    setTooltip(null)
+                  } else {
+                    setPinnedTooltipId(candidate.id)
+                    showTooltip(candidate, event.clientX, event.clientY)
+                  }
+                }}
+                onFocus={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  showTooltip(candidate, rect.left + rect.width / 2, rect.top + rect.height / 2)
+                }}
+                onBlur={() => {
+                  if (pinnedTooltipId !== candidate.id) setTooltip(null)
+                }}
+                className="cursor-pointer outline-none focus-visible:stroke-slate-950 focus-visible:stroke-[3px] dark:focus-visible:stroke-white"
               >
-                <title>
-                  {candidate.title}: {formatPrice(candidate.price!)}; adjusted rating {adjustedRating.toFixed(2)}
-                  {frontier.has(candidate.id) ? '; Pareto frontier' : ''}
-                </title>
               </circle>
             </g>
           ))}
@@ -180,6 +232,16 @@ export default function ValueScatter({ response }: { response: SearchResponse })
           <p className="text-sm text-slate-500">No rated products are available for ranking.</p>
         )}
       </div>
+      {tooltip && (
+        <div
+          className="pointer-events-none fixed z-[100] max-h-72 w-[min(20rem,calc(100vw-1rem))] overflow-y-auto shadow-xl"
+          style={{ left: tooltip.left, top: tooltip.top }}
+          inert
+          aria-hidden="true"
+        >
+          <ProductCard candidate={tooltip.candidate} />
+        </div>
+      )}
     </section>
   )
 }

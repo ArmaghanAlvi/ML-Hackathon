@@ -19,10 +19,14 @@ const matchBadgeStyle: Record<MatchLabel, string> = {
   none: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200',
 }
 
-const matchLabel: Record<MatchLabel, string> = {
-  identical: 'Identical',
-  similar: 'Similar',
-  none: 'None',
+const matchLabel: Record<Exclude<MatchLabel, 'none'>, string> = {
+  identical: 'Likely match',
+  similar: 'Similar product',
+}
+
+const matchTooltip: Record<Exclude<MatchLabel, 'none'>, string> = {
+  identical: 'Based on image similarity, not verified',
+  similar: 'Same kind of product, probably a different model',
 }
 
 export default function ProductCard({ candidate: c }: { candidate: Candidate & Pick<DevCandidate, 'reviews_scanned'> }) {
@@ -32,8 +36,12 @@ export default function ProductCard({ candidate: c }: { candidate: Candidate & P
         <img src={c.image_url} alt="" className="h-24 w-24 flex-none rounded object-cover" loading="lazy" />
       )}
       <div className="min-w-0 space-y-2 text-sm">
-        {c.match_label != null && (
-          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${matchBadgeStyle[c.match_label]}`}>
+        {c.match_label != null && c.match_label !== 'none' && (
+          <span
+            title={matchTooltip[c.match_label]}
+            aria-label={`${matchLabel[c.match_label]}. ${matchTooltip[c.match_label]}`}
+            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${matchBadgeStyle[c.match_label]}`}
+          >
             {matchLabel[c.match_label]}
           </span>
         )}

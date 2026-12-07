@@ -35,6 +35,7 @@ function readAsDataUrl(file: File): Promise<string> {
 
 export default function ImageInput({ value, onChange, onSubmit, disabled, compact = false }: Props) {
   const [error, setError] = useState<string | null>(null)
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const setImageFile = useCallback(async (file: File, submitSearch = false) => {
@@ -85,16 +86,14 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
     setError(null)
     const imageUrl = value.request.image_url?.trim()
     const text = value.request.text?.trim()
-    if (!value.request.image_base64 && !imageUrl && !text) {
-      setError('Add a photo, an image URL, or search text.')
-      return
-    }
-
     if (!value.request.image_base64 && !imageUrl) {
-      onSubmit({
-        request: { text },
-        previewSrc: null,
-      })
+      if (compact && text) {
+        onSubmit({ request: { text }, previewSrc: null })
+      } else {
+        setError(compact
+          ? 'Add a photo, an image URL, or search text.'
+          : 'Add a photo or an image URL, or use the search-by-name box below.')
+      }
       return
     }
 
@@ -133,7 +132,6 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            capture="environment"
             onChange={(event) => {
               const file = event.currentTarget.files?.[0]
               event.currentTarget.value = ''
@@ -153,21 +151,29 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
               </div>
             )
           )}
-          <label className={compact ? 'cursor-pointer rounded border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700' : 'block space-y-1'}>
-            <span className={compact ? '' : 'text-sm font-medium'}>
-              {compact ? 'Replace image' : 'Photo or screenshot'}
-            </span>
+          <label className={compact
+            ? 'cursor-pointer rounded border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700'
+            : 'flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1 rounded border-2 border-dashed border-slate-400 bg-slate-50 px-5 py-4 text-center text-slate-900 hover:border-sky-600 hover:bg-sky-50 focus-within:outline-none focus-within:ring-2 focus-within:ring-sky-600 focus-within:ring-offset-2 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-sky-400 dark:hover:bg-slate-800 dark:focus-within:ring-sky-400 dark:focus-within:ring-offset-slate-950'}>
+            {compact && <span>Replace image</span>}
             <input
               type="file"
               accept="image/*"
-              capture="environment"
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0]
                 event.currentTarget.value = ''
-                if (file) void setImageFile(file)
+                if (file) {
+                  setSelectedFileName(file.name)
+                  void setImageFile(file)
+                }
               }}
-              className={compact ? 'sr-only' : 'block w-full text-sm'}
+              className="sr-only"
             />
+            {!compact && (
+              <>
+                <span className="font-medium">{selectedFileName ?? 'Choose a photo or take one'}</span>
+                {selectedFileName && <span className="text-xs text-slate-600 dark:text-slate-300">Selected photo</span>}
+              </>
+            )}
           </label>
           <label className={compact ? 'min-w-40 flex-1' : 'block space-y-1'}>
             <span className={compact ? 'sr-only' : 'text-sm font-medium'}>…or image URL</span>
