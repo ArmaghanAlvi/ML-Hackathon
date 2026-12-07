@@ -193,7 +193,9 @@ def real(workspace, tmp_path, monkeypatch):
     """A copy of the workspace that eval_live believes is the real labeling/ folder."""
     shutil.copytree(workspace, tmp_path / "labeling")
     (tmp_path / "artifacts").mkdir()
-    shutil.copy(ROOT / "ml" / "artifacts" / "thresholds.json", tmp_path / "artifacts")
+    # A fixed placeholder, so these tests don't depend on the repo's real (tuned) cutoffs.
+    (tmp_path / "artifacts" / "thresholds.json").write_text(
+        json.dumps({"identical": 0.80, "similar": 0.60, "_note": "PLACEHOLDER: test fixture"}) + "\n")
     (tmp_path / "notes.md").write_text("## Log\n- 2026-12-03: something else\n")
     monkeypatch.setattr(eval_live, "REAL_LABELING", tmp_path / "labeling")
     monkeypatch.setattr(eval_live, "ARTIFACTS", tmp_path / "artifacts")
