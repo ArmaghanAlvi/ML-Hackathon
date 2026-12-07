@@ -1,0 +1,259 @@
+{
+  "split": "test",
+  "source": "live_per_photo.csv",
+  "baseline": "lens",
+  "groups": {
+    "labeled by B": {
+      "n_photos": 12,
+      "n_objects": 9,
+      "methods": {
+        "lens": {
+          "ndcg3": {
+            "mean": 0.7846,
+            "ci": [
+              0.6183,
+              0.9027
+            ]
+          },
+          "hit1": {
+            "mean": 0.6667,
+            "ci": [
+              0.3,
+              0.9286
+            ]
+          }
+        },
+        "resnet50": {
+          "ndcg3": {
+            "mean": 0.8433,
+            "ci": [
+              0.7224,
+              0.9274
+            ]
+          },
+          "hit1": {
+            "mean": 0.8333,
+            "ci": [
+              0.5556,
+              1.0
+            ]
+          }
+        },
+        "siglip_zeroshot": {
+          "ndcg3": {
+            "mean": 0.8607,
+            "ci": [
+              0.7594,
+              0.9317
+            ]
+          },
+          "hit1": {
+            "mean": 0.6667,
+            "ci": [
+              0.3636,
+              0.9167
+            ]
+          }
+        },
+        "matcher": {
+          "ndcg3": {
+            "mean": 0.8607,
+            "ci": [
+              0.7594,
+              0.9317
+            ]
+          },
+          "hit1": {
+            "mean": 0.6667,
+            "ci": [
+              0.3636,
+              0.9167
+            ]
+          }
+        }
+      },
+      "vs_lens": {
+        "resnet50": {
+          "ndcg3": {
+            "difference": 0.0587,
+            "ci": [
+              0.0,
+              0.1383
+            ],
+            "verdict": "no clear difference"
+          },
+          "hit1": {
+            "difference": 0.1666,
+            "ci": [
+              0.0,
+              0.4447
+            ],
+            "verdict": "no clear difference"
+          }
+        },
+        "siglip_zeroshot": {
+          "ndcg3": {
+            "difference": 0.0761,
+            "ci": [
+              -0.004,
+              0.1976
+            ],
+            "verdict": "no clear difference"
+          },
+          "hit1": {
+            "difference": 0.0,
+            "ci": [
+              -0.2143,
+              0.2312
+            ],
+            "verdict": "no clear difference"
+          }
+        },
+        "matcher": {
+          "ndcg3": {
+            "difference": 0.0761,
+            "ci": [
+              -0.004,
+              0.1976
+            ],
+            "verdict": "no clear difference"
+          },
+          "hit1": {
+            "difference": 0.0,
+            "ci": [
+              -0.2143,
+              0.2312
+            ],
+            "verdict": "no clear difference"
+          }
+        }
+      }
+    },
+    "labeled by A": {
+      "n_photos": 12,
+      "n_objects": 9,
+      "methods": {
+        "lens": {
+          "ndcg3": {
+            "mean": 0.9043,
+            "ci": [
+              0.8031,
+              0.9727
+            ]
+          },
+          "hit1": {
+            "mean": 0.8333,
+            "ci": [
+              0.6,
+              1.0
+            ]
+          }
+        },
+        "resnet50": {
+          "ndcg3": {
+            "mean": 0.8626,
+            "ci": [
+              0.735,
+              0.9431
+            ]
+          },
+          "hit1": {
+            "mean": 0.6667,
+            "ci": [
+              0.3,
+              0.8759
+            ]
+          }
+        },
+        "siglip_zeroshot": {
+          "ndcg3": {
+            "mean": 0.8737,
+            "ci": [
+              0.7867,
+              0.9435
+            ]
+          },
+          "hit1": {
+            "mean": 0.6667,
+            "ci": [
+              0.3,
+              0.9231
+            ]
+          }
+        },
+        "matcher": {
+          "ndcg3": {
+            "mean": 0.8737,
+            "ci": [
+              0.7867,
+              0.9435
+            ]
+          },
+          "hit1": {
+            "mean": 0.6667,
+            "ci": [
+              0.3,
+              0.9231
+            ]
+          }
+        }
+      },
+      "vs_lens": {
+        "resnet50": {
+          "ndcg3": {
+            "difference": -0.0417,
+            "ci": [
+              -0.1562,
+              0.071
+            ],
+            "verdict": "no clear difference"
+          },
+          "hit1": {
+            "difference": -0.1666,
+            "ci": [
+              -0.5455,
+              0.1538
+            ],
+            "verdict": "no clear difference"
+          }
+        },
+        "siglip_zeroshot": {
+          "ndcg3": {
+            "difference": -0.0306,
+            "ci": [
+              -0.104,
+              0.0396
+            ],
+            "verdict": "no clear difference"
+          },
+          "hit1": {
+            "difference": -0.1666,
+            "ci": [
+              -0.5556,
+              0.1429
+            ],
+            "verdict": "no clear difference"
+          }
+        },
+        "matcher": {
+          "ndcg3": {
+            "difference": -0.0306,
+            "ci": [
+              -0.104,
+              0.0396
+            ],
+            "verdict": "no clear difference"
+          },
+          "hit1": {
+            "difference": -0.1666,
+            "ci": [
+              -0.5556,
+              0.1429
+            ],
+            "verdict": "no clear difference"
+          }
+        }
+      }
+    }
+  }
+}
