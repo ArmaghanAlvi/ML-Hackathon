@@ -63,7 +63,7 @@ Written before any real-photo or review-model result exists. Any later change is
 
 ### Label quality
 - 100 candidates double-labeled by two people after a 10-item warm-up (excluded). Report Cohen's kappa, unweighted and linear-weighted (none < similar < identical). Disagreements on the overlap set are settled by discussion; settled labels are used.
-  - The two double-labelers are B and D.
+  - The two double-labelers are B and D. (Amended 2026-12-06: A (Sid) replaced D, who was unavailable, before any label existed; see the Stream B Log, 2026-12-06 18:15.)
 
 ### Review-helpfulness model (Stream B)
 - **Label:** helpful = at least 3 helpful votes, not helpful = 0 votes, 1–2 dropped, on reviews old enough to have collected votes. The exact threshold and date window come from the Stage 1a data check (Sat 11/28), recorded under Labeling definitions, and are not chosen from any model result.
