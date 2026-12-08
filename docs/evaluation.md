@@ -1,7 +1,17 @@
 # Evaluation
 
 ## Offline (Stream A)
-TBD: Recall@1/@5 on test for ResNet-50, zero-shot SigLIP 2, trained head; PR curve, ROC-AUC.
+
+We evaluated the two frozen backbones once on the held-out catalog split of 1,500 images from 750 products. Each query ranked all other images in the split. Recall@K measures the share of queries with another image of the same product among the first K results.
+
+| Model | Recall@1 | Recall@5 |
+|---|---:|---:|
+| ResNet-50 | 39.0% | 51.9% |
+| Frozen SigLIP 2 | **73.8%** | **83.5%** |
+
+Frozen SigLIP 2 retrieved the correct product in the top five for 1,253 of 1,500 queries, compared with 779 for ResNet-50. That is a gain of 31.6 percentage points in Recall@5. The trained projection head reached 50.5% Recall@1 and 64.8% Recall@5 on [catalog validation](../ml/artifacts/metrics/train_head.json). We selected frozen SigLIP 2 on validation and evaluated the two frozen backbones on the held-out catalog.
+
+Across all 1,124,250 unordered catalog test pairs, 750 shared a product ID. For this binary same-product task, frozen SigLIP 2 achieved 0.496 average precision and 0.975 ROC-AUC. At the shipped `identical` cutoff of 0.875, precision was 9.4% and recall was 76.0%. These pairwise results describe the full catalog gallery. The real-photo results below use candidates prefiltered by Lens.
 
 ## Real-photo (live) evaluation
 
