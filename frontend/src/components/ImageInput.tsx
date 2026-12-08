@@ -163,11 +163,32 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
               className="sr-only"
             />
             {!compact && (
-              <>
-                <span className="font-medium">{selectedFileName ?? 'Choose a photo or take one'}</span>
-                {selectedFileName && <span className="text-xs text-slate-600 dark:text-slate-300">Selected photo</span>}
-              </>
-            )}
+            <>
+              {value.previewSrc ? (
+                <>
+                  <img
+                    src={value.previewSrc}
+                    alt="Selected search image"
+                    className="mb-2 max-h-56 max-w-full rounded-lg object-contain"
+                  />
+
+                  <span className="max-w-full break-all text-sm font-medium">
+                    {value.request.image_base64
+                      ? selectedFileName ?? 'Selected image'
+                      : 'Selected image URL'}
+                  </span>
+
+                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                    Click to replace image
+                  </span>
+                </>
+              ) : (
+                <span className="font-medium">
+                  Choose a photo or take one
+                </span>
+              )}
+            </>
+          )}
           </label>
           <label className={compact ? 'min-w-40 flex-1' : 'block space-y-1'}>
             <span className={compact ? 'sr-only' : 'text-sm font-medium'}>…or image URL</span>
