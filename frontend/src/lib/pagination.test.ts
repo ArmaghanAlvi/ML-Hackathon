@@ -31,4 +31,11 @@ describe('pagination windows and clamping', () => {
       endIndex: 61,
     })
   })
+
+  it('needs a second page (so the page selector shows) as soon as there are more than 25 items', () => {
+    expect(getPaginationState(25, 1).pageCount).toBe(1)
+    expect(getPaginationState(26, 1)).toMatchObject({ pageCount: 2, pageNumbers: [1, 2], endIndex: 25 })
+    expect(getPaginationState(26, 2)).toMatchObject({ startIndex: 25, endIndex: 26 })
+    expect(getPaginationState(30, 1).pageCount).toBe(2) // the backend returns at most 30 candidates
+  })
 })

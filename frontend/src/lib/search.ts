@@ -29,6 +29,29 @@ function compareBySort(left: Candidate, right: Candidate, sortBy: CandidateSort)
   return compareNullable(left.match_score, right.match_score, true)
 }
 
+// How well one query term matches a field: 3 = a whole word, 2 = the start of a word ("hydro" in
+// "hydroflask"), 1 = inside a word or across words written together ("flask" in "hydroflask",
+// "hydroflask" in "Hydro Flask"; terms of 3+ characters only, so single letters don't match everything).
+export const MIN_INFIX_TERM_LENGTH = 3
+
+interface SearchField {
+  words: Set<string>
+  wordList: string[]
+  compact: string
+}
+
+function searchField(value: string): SearchField {
+  const wordList = normalizedWords(value)
+  return { words: new Set(wordList), wordList, compact: wordList.join('') }
+}
+
+function termMatchStrength(term: string, field: SearchField): 0 | 1 | 2 | 3 {
+  if (field.words.has(term)) return 3
+  if (field.wordList.some((word) => word.startsWith(term))) return 2
+  if (term.length >= MIN_INFIX_TERM_LENGTH && field.compact.includes(term)) return 1
+  return 0
+}
+
 export function searchCandidates(
   candidates: Candidate[],
   query: string,
@@ -39,20 +62,30 @@ export function searchCandidates(
   if (terms.length === 0) return candidates
 
   const matches = candidates.flatMap((candidate, index) => {
-    const titleWords = new Set(normalizedWords(candidate.title))
-    const sellerWords = new Set(normalizedWords(candidate.source))
-    const titleMatches = terms.filter((term) => titleWords.has(term)).length
-    const sellerMatches = terms.filter((term) => sellerWords.has(term)).length
-    const matchedTerms = terms.filter((term) => titleWords.has(term) || sellerWords.has(term)).length
-    if (matchedTerms < terms.length) return []
-    return [{ candidate, index, matchedTerms, titleMatches, sellerMatches }]
+    const title = searchField(candidate.title)
+    const seller = searchField(candidate.source)
+    let titleScore = 0
+    let sellerScore = 0
+    let titleMatches = 0
+    let sellerMatches = 0
+    for (const term of terms) {
+      const inTitle = termMatchStrength(term, title)
+      const inSeller = termMatchStrength(term, seller)
+      if (inTitle === 0 && inSeller === 0) return []
+      titleScore += inTitle
+      sellerScore += inSeller
+      if (inTitle > 0) titleMatches += 1
+      if (inSeller > 0) sellerMatches += 1
+    }
+    return [{ candidate, index, titleScore, sellerScore, titleMatches, sellerMatches }]
   })
 
   const mostRelevant = matches
     .sort((left, right) =>
-      right.matchedTerms - left.matchedTerms ||
       right.titleMatches - left.titleMatches ||
+      right.titleScore - left.titleScore ||
       right.sellerMatches - left.sellerMatches ||
+      right.sellerScore - left.sellerScore ||
       left.index - right.index,
     )
     .slice(0, Math.max(0, limit))

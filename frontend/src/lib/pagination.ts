@@ -1,3 +1,6 @@
+/** Items per page in the item list. */
+export const PAGE_SIZE = 25
+
 export interface PaginationState {
   page: number
   pageCount: number
@@ -9,7 +12,7 @@ export interface PaginationState {
 export function getPaginationState(
   totalItems: number,
   requestedPage: number,
-  pageSize = 25,
+  pageSize = PAGE_SIZE,
   windowSize = 5,
 ): PaginationState {
   const total = Math.max(0, Math.floor(totalItems))
