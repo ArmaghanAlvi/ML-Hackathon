@@ -70,7 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
     timers.current.set(
       id,
-      setTimeout(() => dismissToast(id), 2000)
+      setTimeout(() => dismissToast(id), 1000)
     )
   }
 
