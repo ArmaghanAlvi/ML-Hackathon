@@ -8,6 +8,22 @@ import { toTextModeResponse } from '../dev/textMode'
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false'
 const MOCK_DELAY_MS = 800
+const NO_RESULTS_MESSAGE = 'No close matches found. Try a clearer photo or add a product name.'
+
+export function getSearchErrorMessage(status: number, responseBody: string): string {
+  let code: string | undefined
+  try {
+    const body = JSON.parse(responseBody) as { detail?: { code?: unknown } }
+    if (typeof body.detail?.code === 'string') code = body.detail.code
+  } catch {
+    // Keep the original response text in the fallback message.
+  }
+
+  if (code === 'cache_miss') return "This photo isn't in the saved demo results"
+  if (code === 'quota_exhausted') return 'Search limit reached. Please try again later.'
+  if (code === 'no_results') return NO_RESULTS_MESSAGE
+  return `search failed: ${status} ${responseBody}`
+}
 
 export async function search(req: SearchRequest): Promise<SearchResponse> {
   if (USE_MOCKS) {
@@ -23,7 +39,9 @@ export async function search(req: SearchRequest): Promise<SearchResponse> {
     body: JSON.stringify(req),
   })
   if (!res.ok) {
-    throw new Error(`search failed: ${res.status} ${await res.text()}`)
+    throw new Error(getSearchErrorMessage(res.status, await res.text()))
   }
-  return (await res.json()) as SearchResponse
+  const response = (await res.json()) as SearchResponse
+  if (response.candidates.length === 0) throw new Error(NO_RESULTS_MESSAGE)
+  return response
 }
