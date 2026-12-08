@@ -15,7 +15,7 @@ const WIDTH = 640
 const HEIGHT = 360
 const MARGIN = { top: 24, right: 24, bottom: 56, left: 64 }
 /** With more pinned points than this, pinned items show as compact rows instead of full cards. */
-const MAX_FULL_PINNED_CARDS = 3
+const MAX_FULL_PINNED_CARDS = 2
 
 type PlotCandidate = PlotPoint<Candidate>
 
