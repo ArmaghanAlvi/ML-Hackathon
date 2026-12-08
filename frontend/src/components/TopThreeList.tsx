@@ -1,7 +1,7 @@
 // Owner: Stream D · Roadmap: Stage 5d
 // Purpose: compact, clickable rows for the response's three ranked lists.
-import type { Candidate } from '../types/api'
 import type { SearchResponse } from '../types/api'
+import CompactItemRow from './CompactItemRow'
 
 const PICKS = [
   { key: 'top_cheapest', label: 'Cheapest' },
@@ -23,15 +23,6 @@ interface Props {
   pickKeys?: PickKey[]
   title?: string
   splitColumns?: boolean
-}
-
-function formatPrice(candidate: Candidate): string {
-  if (candidate.price == null) return 'No price'
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: candidate.currency }).format(candidate.price)
-  } catch {
-    return `${candidate.price.toFixed(2)} ${candidate.currency || ''}`.trim()
-  }
 }
 
 export default function TopThreeList({
@@ -71,21 +62,7 @@ export default function TopThreeList({
             <ol className="space-y-1">
               {pick.items.map((candidate, index) => (
                 <li key={candidate.id}>
-                  <button
-                    type="button"
-                    aria-label={`Go to ${candidate.title || 'Untitled product'} in the item list`}
-                    onClick={() => onSelectItem(candidate.id)}
-                    className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded px-2 text-left text-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
-                  >
-                    <span className="w-5 flex-none text-right text-xs text-slate-500 dark:text-slate-400">{index + 1}</span>
-                    <span className="min-w-0 flex-1 truncate" title={candidate.title}>
-                      {candidate.title || 'Untitled product'}
-                    </span>
-                    <span className="flex-none font-medium">{formatPrice(candidate)}</span>
-                    <span className="w-20 flex-none text-right text-slate-600 dark:text-slate-300">
-                      {candidate.rating == null ? 'No rating' : `★ ${candidate.rating.toFixed(1)}`}
-                    </span>
-                  </button>
+                  <CompactItemRow candidate={candidate} onSelect={onSelectItem} position={index + 1} />
                 </li>
               ))}
             </ol>

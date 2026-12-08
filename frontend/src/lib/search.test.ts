@@ -63,4 +63,34 @@ describe('item search', () => {
     const candidates = [candidate({ id: 'a', title: 'A' }), candidate({ id: 'b', title: 'B' })]
     expect(searchCandidates(candidates, '  ', 'price')).toBe(candidates)
   })
+
+  it('matches the start of a word, so a partial word is enough', () => {
+    const candidates = [
+      candidate({ id: 'hydroflask', title: 'HydroFlask 32 oz Wide Mouth' }),
+      candidate({ id: 'other', title: 'Stanley Quencher tumbler' }),
+    ]
+    expect(searchCandidates(candidates, 'hydro', 'price').map(({ id }) => id)).toEqual(['hydroflask'])
+    expect(searchCandidates(candidates, 'HYD wide', 'price').map(({ id }) => id)).toEqual(['hydroflask'])
+  })
+
+  it('matches inside a word and across words written together, for terms of 3+ characters', () => {
+    const candidates = [
+      candidate({ id: 'joined', title: 'HydroFlask bottle' }),
+      candidate({ id: 'split', title: 'Hydro Flask bottle' }),
+      candidate({ id: 'other', title: 'Glass jar' }),
+    ]
+    expect(searchCandidates(candidates, 'flask', 'price').map(({ id }) => id)).toEqual(['split', 'joined'])
+    expect(searchCandidates(candidates, 'hydroflask', 'price').map(({ id }) => id)).toEqual(['joined', 'split'])
+    // Two-letter fragments only match at the start of a word: "as" is not the start of any word here.
+    expect(searchCandidates(candidates, 'as', 'price')).toEqual([])
+  })
+
+  it('ranks whole-word matches above partial ones', () => {
+    const candidates = [
+      candidate({ id: 'prefix', title: 'Lampshade cover' }),
+      candidate({ id: 'exact', title: 'Desk lamp' }),
+    ]
+    // Same label and price, so relevance decides the order.
+    expect(searchCandidates(candidates, 'lamp', 'price').map(({ id }) => id)).toEqual(['exact', 'prefix'])
+  })
 })

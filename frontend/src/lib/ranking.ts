@@ -41,21 +41,40 @@ function median(values: number[]): number {
   return (sorted[middle - 1] + sorted[middle]) / 2
 }
 
+export interface BayesianPrior {
+  /** C: mean rating of the priced, rated pool. */
+  meanRating: number
+  /** m: median review count of that pool (null counts as 0), at least 1. */
+  priorCount: number
+}
+
+/** The prior (C, m) that bayesianAverage uses, or null if no candidate is priced and rated. */
+export function bayesianPrior(candidates: RankInput[]): BayesianPrior | null {
+  const pool = ratedPool(candidates)
+  if (pool.length === 0) return null
+  return {
+    meanRating: pool.reduce((sum, candidate) => sum + candidate.rating!, 0) / pool.length,
+    priorCount: Math.max(1, median(pool.map(reviewCount))),
+  }
+}
+
+/** adj = (v/(v+m))·R + (m/(v+m))·C for one rating with v reviews, under a given prior. */
+export function adjustRating(rating: number, reviews: number | null, prior: BayesianPrior): number {
+  const count = reviews ?? 0
+  return (count / (count + prior.priorCount)) * rating +
+    (prior.priorCount / (count + prior.priorCount)) * prior.meanRating
+}
+
 /** adj = (v/(v+m))·R + (m/(v+m))·C, using only priced, rated candidates. */
 export function bayesianAverage(candidates: RankInput[]): Record<string, number> {
-  const pool = ratedPool(candidates)
-  if (pool.length === 0) return {}
-
-  const meanRating = pool.reduce((sum, candidate) => sum + candidate.rating!, 0) / pool.length
-  const priorCount = Math.max(1, median(pool.map(reviewCount)))
+  const prior = bayesianPrior(candidates)
+  if (prior == null) return {}
 
   return Object.fromEntries(
-    pool.map((candidate) => {
-      const count = reviewCount(candidate)
-      const adjusted = (count / (count + priorCount)) * candidate.rating! +
-        (priorCount / (count + priorCount)) * meanRating
-      return [candidate.id, adjusted]
-    }),
+    ratedPool(candidates).map((candidate) => [
+      candidate.id,
+      adjustRating(candidate.rating!, candidate.review_count, prior),
+    ]),
   )
 }
 

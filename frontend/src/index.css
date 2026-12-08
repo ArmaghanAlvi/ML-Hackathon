@@ -9,3 +9,12 @@
 :root.dark {
   color-scheme: dark;
 }
+
+/* Search boxes that draw their own clear (×) button: hide the browser's built-in one (Chrome, Safari,
+   Edge) so there is only one. Firefox has no built-in button. */
+.own-clear-button::-webkit-search-cancel-button,
+.own-clear-button::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}

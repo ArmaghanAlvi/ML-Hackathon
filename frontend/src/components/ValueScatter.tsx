@@ -1,20 +1,23 @@
 // Owner: Stream D · Roadmap: Stage 5e
-// Purpose: plot C7-eligible USD products and re-rank best value with the weight slider.
+// Purpose: plot every USD product with a price and rating (up to 50), mark the C7 Pareto frontier, and
+// re-rank best value with the weight slider. "Other results" (not matched to the photo) are drawn in
+// grey and never count toward the frontier or best value. Pinned points show as full cards (up to 3)
+// or as compact rows (4 or more) that jump to the item card.
 import { useEffect, useRef, useState } from 'react'
 import type { Candidate, SearchResponse } from '../types/api'
 import { topKLists, type RankInput } from '../lib/ranking'
-import { topPlotCandidates } from '../lib/plotCandidates'
+import { plotPoints, topPlotCandidates, type PlotPoint } from '../lib/plotCandidates'
 import { togglePinnedCandidateId } from '../lib/pinnedPoints'
+import CompactItemRow from './CompactItemRow'
 import ProductCard from './ProductCard'
 
 const WIDTH = 640
 const HEIGHT = 360
 const MARGIN = { top: 24, right: 24, bottom: 56, left: 64 }
+/** With more pinned points than this, pinned items show as compact rows instead of full cards. */
+const MAX_FULL_PINNED_CARDS = 3
 
-interface PlotCandidate {
-  candidate: Candidate
-  adjustedRating: number
-}
+type PlotCandidate = PlotPoint<Candidate>
 
 interface TooltipState {
   candidate: Candidate
@@ -26,13 +29,15 @@ interface Props {
   response: SearchResponse
   weight: number
   onWeightChange: (weight: number) => void
+  /** Jump to a product's full card in the item list (used by compact pinned rows). */
+  onSelectItem?: (candidateId: string) => void
 }
 
 function formatPrice(price: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price)
 }
 
-export default function ValueScatter({ response, weight, onWeightChange }: Props) {
+export default function ValueScatter({ response, weight, onWeightChange, onSelectItem }: Props) {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
   const [pinnedIds, setPinnedIds] = useState<string[]>([])
   const plotRef = useRef<HTMLDivElement>(null)
@@ -59,35 +64,29 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [pinnedIds.length])
-  const eligible = response.candidates.filter(
-    (candidate) =>
-      (response.mode === 'text' ||
-        candidate.match_label === 'identical' ||
-        candidate.match_label === 'similar') &&
-      candidate.currency === 'USD' &&
-      candidate.price != null &&
-      candidate.price > 0 &&
-      candidate.rating != null,
-  )
-  const rankInputs: RankInput[] = eligible.map((candidate) => ({
-    id: candidate.id,
-    price: candidate.price!,
-    rating: candidate.rating!,
-    review_count: candidate.review_count ?? null,
-  }))
+  // Every product that can be placed on the chart; the frontier and best value use only the pool.
+  const plotCandidates: PlotCandidate[] = plotPoints(response.candidates)
+  const rankInputs: RankInput[] = plotCandidates
+    .filter(({ inPool }) => inPool)
+    .map(({ candidate }) => ({
+      id: candidate.id,
+      price: candidate.price!,
+      rating: candidate.rating!,
+      review_count: candidate.review_count ?? null,
+    }))
   const ranked = topKLists(rankInputs, weight)
-  const plotCandidates: PlotCandidate[] = eligible.flatMap((candidate) => {
-    const adjustedRating = ranked.adjusted_rating[candidate.id]
-    if (adjustedRating == null || candidate.price == null || candidate.rating == null) return []
-
-    return [{ candidate, adjustedRating }]
-  })
+  const unplottedCount = response.candidates.length - plotCandidates.length
   const graphCandidates = topPlotCandidates(plotCandidates)
 
   if (graphCandidates.length < 2) {
     return (
       <section className="rounded border border-slate-200 p-4 text-sm dark:border-slate-800">
         <p>At least two USD products with a price and rating are needed to show the value chart.</p>
+        {unplottedCount > 0 && (
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            {unplottedCount} {unplottedCount === 1 ? 'item has' : 'items have'} no USD price or no rating.
+          </p>
+        )}
       </section>
     )
   }
@@ -138,11 +137,16 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
       <div>
         <h2 className="font-semibold">Price vs. adjusted rating</h2>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Green markers are on the Pareto frontier.
+          Green markers are on the Pareto frontier. Grey markers are other results (not matched to your photo).
         </p>
         {graphCandidates.length < plotCandidates.length && (
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
             Showing top {graphCandidates.length} of {plotCandidates.length}
+          </p>
+        )}
+        {unplottedCount > 0 && (
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            {unplottedCount} {unplottedCount === 1 ? 'item isn’t' : 'items aren’t'} on the chart (no USD price or no rating).
           </p>
         )}
       </div>
@@ -197,19 +201,21 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
           >
             {minRating.toFixed(2)}
           </text>
-          {graphCandidates.map(({ candidate, adjustedRating }) => (
+          {/* Other results first, so matched products are drawn on top of them. */}
+          {[...graphCandidates.filter(({ inPool }) => !inPool), ...graphCandidates.filter(({ inPool }) => inPool)].map(({ candidate, adjustedRating, inPool }) => (
             <g key={candidate.id}>
               <circle
                 cx={x(candidate.price!)}
                 cy={y(adjustedRating)}
-                r={pinnedIds.includes(candidate.id) ? 10 : frontier.has(candidate.id) ? 8 : 6}
-                fill={frontier.has(candidate.id) ? '#16a34a' : '#0284c7'}
-                stroke={pinnedIds.includes(candidate.id) ? '#d97706' : frontier.has(candidate.id) ? '#14532d' : '#0c4a6e'}
+                r={pinnedIds.includes(candidate.id) ? 10 : frontier.has(candidate.id) ? 8 : inPool ? 6 : 5}
+                fill={frontier.has(candidate.id) ? '#16a34a' : inPool ? '#0284c7' : '#94a3b8'}
+                fillOpacity={inPool || pinnedIds.includes(candidate.id) ? 1 : 0.7}
+                stroke={pinnedIds.includes(candidate.id) ? '#d97706' : frontier.has(candidate.id) ? '#14532d' : inPool ? '#0c4a6e' : '#475569'}
                 strokeWidth={pinnedIds.includes(candidate.id) ? 4 : frontier.has(candidate.id) ? 2 : 1}
                 tabIndex={0}
                 role="button"
                 aria-pressed={pinnedIds.includes(candidate.id)}
-                aria-label={`${candidate.title}, ${formatPrice(candidate.price!)}; adjusted rating ${adjustedRating.toFixed(2)}`}
+                aria-label={`${candidate.title}, ${formatPrice(candidate.price!)}; adjusted rating ${adjustedRating.toFixed(2)}${inPool ? '' : '; other result'}`}
                 onPointerEnter={(event) => {
                   if (event.pointerType === 'mouse' && !pinnedIds.includes(candidate.id)) {
                     showTooltip(candidate, event.clientX, event.clientY)
@@ -257,23 +263,47 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
               Clear
             </button>
           </div>
-          <div className="flex flex-wrap items-start gap-3">
-            {pinnedCandidates.map((candidate) => (
-              <div key={candidate.id} className="min-w-0 flex-1 sm:max-w-sm">
-                <div className="flex justify-end">
+          {pinnedCandidates.length > MAX_FULL_PINNED_CARDS ? (
+            <ul className="space-y-1">
+              {pinnedCandidates.map((candidate) => (
+                <li key={candidate.id} className="flex min-w-0 items-center gap-1">
+                  <div className="min-w-0 flex-1">
+                    {onSelectItem ? (
+                      <CompactItemRow candidate={candidate} onSelect={onSelectItem} />
+                    ) : (
+                      <p className="truncate px-2 text-sm" title={candidate.title}>{candidate.title}</p>
+                    )}
+                  </div>
                   <button
                     type="button"
                     aria-label={`Unpin ${candidate.title}`}
                     onClick={() => setPinnedIds((current) => current.filter((id) => id !== candidate.id))}
-                    className="min-h-11 min-w-11 rounded text-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
+                    className="min-h-11 min-w-11 flex-none rounded text-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
                   >
                     ×
                   </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-wrap items-start gap-3">
+              {pinnedCandidates.map((candidate) => (
+                <div key={candidate.id} className="min-w-0 flex-1 sm:max-w-sm">
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      aria-label={`Unpin ${candidate.title}`}
+                      onClick={() => setPinnedIds((current) => current.filter((id) => id !== candidate.id))}
+                      className="min-h-11 min-w-11 rounded text-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <ProductCard candidate={candidate} />
                 </div>
-                <ProductCard candidate={candidate} />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
       <label className="block space-y-1 text-sm">

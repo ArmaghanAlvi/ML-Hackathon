@@ -32,7 +32,7 @@ export default function Home({ value, onChange, onSearch, loading, error }: Prop
         onChange={onChange}
         onSubmit={handleSubmit}
       />
-      {loading && <p className="text-sm">Searching…</p>}
+      {loading && <p role="status" className="text-sm">Searching the web… this takes about 10–20 s.</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <TextSearchBox onSubmit={handleSubmit} disabled={loading} />
     </section>

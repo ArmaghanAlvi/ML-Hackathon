@@ -27,7 +27,7 @@ import {
   type CandidateFilters,
   type NumericFilterKey,
 } from '../lib/filters'
-import { getPaginationState } from '../lib/pagination'
+import { PAGE_SIZE, getPaginationState } from '../lib/pagination'
 import { searchCandidates } from '../lib/search'
 
 interface SearchResult {
@@ -69,6 +69,8 @@ interface ItemState {
   searchInput: string
   searchQuery: string
   numericInputs: NumericInputDrafts
+  /** Whether the collapsed "Other results" section is open (opened automatically when jumping to one). */
+  otherResultsOpen: boolean
 }
 
 const NUMERIC_FIELDS: Record<NumericFilterKey, {
@@ -98,6 +100,7 @@ function createItemState(result: SearchResult | null): ItemState {
     page: 1,
     searchInput: '',
     searchQuery: '',
+    otherResultsOpen: false,
     numericInputs: {
       minPrice: emptyInput(),
       maxPrice: emptyInput(),
@@ -126,10 +129,13 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   const currentItemState = itemState.result === result
     ? itemState
     : createItemState(result)
-  const { filters, page, searchInput, searchQuery, numericInputs } = currentItemState
+  const { filters, page, searchInput, searchQuery, numericInputs, otherResultsOpen } = currentItemState
   const isTextMode = response?.mode === 'text'
   const imageSrc = result?.imageSrc ?? null
   const suggestions = response?.suggestions ?? []
+  // Suggestions are sample data until real ones exist: hide the tab in live mode when it would be empty.
+  const showSuggestionsTab = USE_MOCKS || suggestions.length > 0
+  const currentTab = showSuggestionsTab ? activeTab : 'items'
   const filterBounds = getCandidateFilterBounds(response?.candidates ?? [])
   const sellerOptions = getSellerOptions(response?.candidates ?? [])
   const conditionOptions = getConditionOptions(response?.candidates ?? [])
@@ -156,24 +162,35 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   const visibleOtherCandidates = visibleCandidates.filter((candidate) => candidate.match_label === 'none')
   const otherResultCount = matchingCandidates.filter((candidate) => candidate.match_label === 'none').length
   const visibleMainCandidates = visibleCandidates.filter((candidate) => candidate.match_label !== 'none')
+  // Jump from a compact row (top picks, pinned graph points) to the full item card: clear the item
+  // search, go to the page that holds the card, open "Other results" if the card is in there, then the
+  // effect below scrolls to it and highlights it.
   const selectTopPick = (candidateId: string) => {
     const candidateIndex = filteredCandidates.findIndex((candidate) => candidate.id === candidateId)
     if (candidateIndex < 0) return
+    const isOtherResult = filteredCandidates[candidateIndex].match_label === 'none'
 
+    if (searchTimer.current != null) {
+      window.clearTimeout(searchTimer.current)
+      searchTimer.current = null
+    }
     setActiveTab('items')
     setItemState((current) => {
       const currentState = current.result === result ? current : createItemState(result)
       return {
         ...currentState,
-        page: Math.floor(candidateIndex / 25) + 1,
+        page: getPaginationState(filteredCandidates.length, Math.floor(candidateIndex / PAGE_SIZE) + 1).page,
         searchInput: '',
         searchQuery: '',
+        otherResultsOpen: currentState.otherResultsOpen || isOtherResult,
       }
     })
-    setHighlightedCandidateId(candidateId)
+    // Re-trigger the scroll even if the same card is selected twice in a row.
+    setHighlightedCandidateId(null)
+    window.requestAnimationFrame(() => setHighlightedCandidateId(candidateId))
   }
   useEffect(() => {
-    if (!highlightedCandidateId || activeTab !== 'items') return
+    if (!highlightedCandidateId || currentTab !== 'items') return
     const frame = window.requestAnimationFrame(() => {
       document.getElementById(itemCardId(highlightedCandidateId))?.scrollIntoView({
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -187,7 +204,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
       window.cancelAnimationFrame(frame)
       window.clearTimeout(timer)
     }
-  }, [activeTab, highlightedCandidateId, page])
+  }, [currentTab, highlightedCandidateId, page])
 
   useEffect(() => () => {
     if (searchTimer.current != null) window.clearTimeout(searchTimer.current)
@@ -389,7 +406,9 @@ export default function Results({ value, onChange, onSearch, result, loading, er
       )}
       {loading && (
         <p role="status" className="text-sm text-sky-700 dark:text-sky-300">
-          {response ? 'Searching… Previous results remain visible.' : 'Searching…'}
+          {response
+            ? 'Searching the web… this takes about 10–20 s. Previous results remain visible.'
+            : 'Searching the web… this takes about 10–20 s.'}
         </p>
       )}
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -424,6 +443,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                   response={filteredResponse}
                   weight={bestValueWeight}
                   onWeightChange={setBestValueWeight}
+                  onSelectItem={selectTopPick}
                 />
               </div>
               <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
@@ -441,31 +461,31 @@ export default function Results({ value, onChange, onSearch, result, loading, er
               <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === 'items'}
+                aria-selected={currentTab === 'items'}
                 onClick={() => setActiveTab('items')}
                 className={`border-b-2 px-3 py-2 text-sm font-medium ${
-                  activeTab === 'items'
+                  currentTab === 'items'
                     ? 'border-sky-600 text-sky-700 dark:text-sky-400'
                     : 'border-transparent text-slate-600 dark:text-slate-400'
                 }`}
               >
                 Items
               </button>
-              <button
+              {showSuggestionsTab && <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === 'suggestions'}
+                aria-selected={currentTab === 'suggestions'}
                 onClick={() => setActiveTab('suggestions')}
                 className={`border-b-2 px-3 py-2 text-sm font-medium ${
-                  activeTab === 'suggestions'
+                  currentTab === 'suggestions'
                     ? 'border-sky-600 text-sky-700 dark:text-sky-400'
                     : 'border-transparent text-slate-600 dark:text-slate-400'
                 }`}
               >
                 Suggestions
-              </button>
+              </button>}
             </div>
-            {activeTab === 'items' ? (
+            {currentTab === 'items' ? (
               <div role="tabpanel" className="space-y-4">
                 <div className="flex flex-wrap items-end gap-3">
                   <label className="min-w-52 space-y-1 text-sm">
@@ -642,7 +662,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                             commitSearchInput()
                           }
                         }}
-                        className="min-w-0 flex-1 bg-transparent px-3 py-2 outline-none"
+                        className="own-clear-button min-w-0 flex-1 bg-transparent px-3 py-2 outline-none"
                       />
                       {searchInput && (
                         <button
@@ -722,7 +742,17 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                       </div>
                     )}
                     {visibleOtherCandidates.length > 0 && otherResultCount > 0 && (
-                      <details className="space-y-3">
+                      <details
+                        className="space-y-3"
+                        open={otherResultsOpen}
+                        onToggle={(event) => {
+                          const open = event.currentTarget.open
+                          setItemState((current) => {
+                            const currentState = current.result === result ? current : createItemState(result)
+                            return currentState.otherResultsOpen === open ? current : { ...currentState, otherResultsOpen: open }
+                          })
+                        }}
+                      >
                         <summary
                           title="Not matched to your photo. May include listings we couldn't check."
                           className="cursor-pointer text-lg font-semibold"
