@@ -1,0 +1,5 @@
+# Deploy-only model dependencies for the Cloud Run image (Dockerfile).
+# torch / torchvision are NOT listed here on purpose: the Dockerfile installs them from the
+# PyTorch CPU index. Listing them here would pull the CUDA build from PyPI.
+# No ultralytics: production runs DETECTOR=none.
+transformers==5.25.1
