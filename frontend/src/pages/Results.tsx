@@ -47,6 +47,12 @@ interface NumericInputDraft {
   hadError: boolean
 }
 
+interface ActiveFilterChip {
+  key: string
+  label: string
+  onRemove: () => void
+}
+
 type NumericInputDrafts = Record<NumericFilterKey, NumericInputDraft>
 
 interface ItemState {
@@ -111,6 +117,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   const suggestions = response?.suggestions ?? []
   const filterBounds = getCandidateFilterBounds(response?.candidates ?? [])
   const sellerOptions = getSellerOptions(response?.candidates ?? [])
+  const conditionOptions = getConditionOptions(response?.candidates ?? [])
   const filtered = response
     ? filterAndRankCandidates(response.candidates, filters)
     : null
@@ -140,6 +147,57 @@ export default function Results({ value, onChange, onSearch, result, loading, er
         filters: { ...currentState.filters, ...changes },
         visibleCount: 10,
       }
+    })
+  }
+  const filterChips: ActiveFilterChip[] = []
+  for (const seller of filters.sellers) {
+    const option = sellerOptions.find((sellerOption) => sellerOption.key === seller)
+    filterChips.push({
+      key: `seller-${seller}`,
+      label: `Seller: ${option?.label ?? seller}`,
+      onRemove: () => updateFilters({ sellers: filters.sellers.filter((value) => value !== seller) }),
+    })
+  }
+  const numericChipFields: Array<{
+    field: NumericFilterKey
+    label: string
+    boundsKey: keyof CandidateFilterBounds
+    bound: number
+  }> = [
+    { field: 'minPrice', label: 'Min price', boundsKey: 'price', bound: filterBounds.price.min },
+    { field: 'maxPrice', label: 'Max price', boundsKey: 'price', bound: filterBounds.price.max },
+    { field: 'minRating', label: 'Min rating', boundsKey: 'rating', bound: filterBounds.rating.min },
+    { field: 'maxRating', label: 'Max rating', boundsKey: 'rating', bound: filterBounds.rating.max },
+    { field: 'minReviewCount', label: 'Min reviews', boundsKey: 'reviewCount', bound: filterBounds.reviewCount.min },
+    { field: 'maxReviewCount', label: 'Max reviews', boundsKey: 'reviewCount', bound: filterBounds.reviewCount.max },
+  ]
+  for (const numericField of numericChipFields) {
+    const value = filters[numericField.field]
+    if (value != null && value !== numericField.bound) {
+      filterChips.push({
+        key: numericField.field,
+        label: `${numericField.label}: ${formatNumericBound(value, numericField.boundsKey)}`,
+        onRemove: () => updateFilters({ [numericField.field]: null }),
+      })
+    }
+  }
+  const allConditionsSelected = conditionOptions.length === filters.condition.length &&
+    conditionOptions.every((condition) => filters.condition.includes(condition))
+  if (conditionOptions.length > 0 && !allConditionsSelected) {
+    const conditionLabels = filters.condition.map((condition) =>
+      condition === 'not_stated' ? 'Not stated' : `${condition[0].toUpperCase()}${condition.slice(1)}`,
+    )
+    filterChips.push({
+      key: 'condition',
+      label: `Condition: ${conditionLabels.join(', ') || 'none'}`,
+      onRemove: () => updateFilters({ condition: conditionOptions }),
+    })
+  }
+  if (filters.identicalOnly) {
+    filterChips.push({
+      key: 'identical-only',
+      label: 'Likely matches only',
+      onRemove: () => updateFilters({ identicalOnly: false }),
     })
   }
   const updateNumericDraft = (field: NumericFilterKey, value: string) => {
@@ -197,6 +255,27 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   return (
     <div className="space-y-6">
       <ImageInput value={value} onChange={onChange} onSubmit={onSearch} compact />
+      {response && (
+        <p className="overflow-x-auto whitespace-nowrap text-sm text-slate-600 dark:text-slate-400">
+          {response.candidates.length} listings ·{' '}
+          {response.candidates.filter((candidate) => candidate.match_label === 'identical').length} likely matches ·{' '}
+          {sellerOptions.length} sellers
+        </p>
+      )}
+      {loading && (
+        <div role="status" aria-label="Loading listings" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} aria-hidden="true" className="flex h-44 animate-pulse gap-3 rounded border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="h-24 w-24 flex-none rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="flex-1 space-y-3 pt-2">
+                <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+                <div className="h-4 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
+                <div className="h-3 w-2/3 rounded bg-slate-200 dark:bg-slate-800" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {loading && (
         <p role="status" className="text-sm text-sky-700 dark:text-sky-300">
           {response ? 'Searching… Previous results remain visible.' : 'Searching…'}
@@ -253,24 +332,26 @@ export default function Results({ value, onChange, onSearch, result, loading, er
             </div>
             {activeTab === 'items' ? (
               <div role="tabpanel" className="space-y-4">
-                <details className="rounded border border-slate-200 dark:border-slate-800">
-                  <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
-                    Filter and sort
-                  </summary>
-                  <div className="grid grid-cols-1 gap-4 border-t border-slate-200 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
-                    <label className="space-y-1 text-sm">
-                      <span className="block font-medium">Sort by</span>
-                      <select
-                        value={filters.sortBy}
-                        onChange={(event) => updateFilters({ sortBy: event.currentTarget.value as CandidateFilters['sortBy'] })}
-                        className="w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-                      >
-                        <option value="price">Price: low to high</option>
-                        <option value="adjusted_rating">Adjusted rating: high to low</option>
-                        {!isTextMode && <option value="match_score">Match score: high to low</option>}
-                        <option value="review_count">Review count: high to low</option>
-                      </select>
-                    </label>
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="min-w-52 space-y-1 text-sm">
+                    <span className="block font-medium">Sort by</span>
+                    <select
+                      value={filters.sortBy}
+                      onChange={(event) => updateFilters({ sortBy: event.currentTarget.value as CandidateFilters['sortBy'] })}
+                      className="w-full rounded border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <option value="price">Price: low to high</option>
+                      <option value="adjusted_rating">Adjusted rating: high to low</option>
+                      {!isTextMode && <option value="match_score">Match score: high to low</option>}
+                      <option value="review_count">Review count: high to low</option>
+                    </select>
+                  </label>
+                  <details className="min-w-48 rounded border border-slate-200 dark:border-slate-800">
+                    <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold">
+                      <span>Filters</span>
+                      <span className="rounded bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">{filterChips.length}</span>
+                    </summary>
+                    <div className="grid grid-cols-1 gap-4 border-t border-slate-200 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
                     <label className="space-y-1 text-sm">
                       <span className="block font-medium">Seller</span>
                       <details className="rounded border border-slate-300 dark:border-slate-700">
@@ -411,21 +492,48 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                     >
                       Clear filters
                     </button>
+                    </div>
+                  </details>
+                </div>
+                {filterChips.length > 0 && (
+                  <div aria-label="Active filters" className="flex flex-wrap gap-2">
+                    {filterChips.map((chip) => (
+                      <span key={chip.key} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-100 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900">
+                        {chip.label}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${chip.label}`}
+                          onClick={chip.onRemove}
+                          className="rounded px-1 font-semibold text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
                   </div>
-                </details>
+                )}
                 <p className="text-sm text-slate-600 dark:text-slate-400">
                   Showing {visibleCandidates.length} of {filteredCandidates.length} items
                 </p>
                 {visibleCandidates.length === 0 ? (
-                  <p className="text-sm text-slate-500">
-                    {filters.condition.length === 0
-                      ? 'Select at least one condition.'
-                      : 'No items match these filters.'}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500">
+                    <p>
+                      {filters.condition.length === 0
+                        ? 'Select at least one condition.'
+                        : 'No items match these filters.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setItemState(createItemState(result))}
+                      className="font-medium text-sky-700 underline dark:text-sky-400"
+                    >
+                      Clear filters
+                    </button>
+                  </div>
                 ) : (
                   <div className="space-y-4">
                     {visibleMainCandidates.length > 0 && (
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {visibleMainCandidates.map((candidate) => (
                           <ProductCard key={candidate.id} candidate={candidate} />
                         ))}
@@ -439,7 +547,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                         >
                           Other results ({otherResultCount})
                         </summary>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
                           {visibleOtherCandidates.map((candidate) => (
                             <ProductCard key={candidate.id} candidate={candidate} />
                           ))}

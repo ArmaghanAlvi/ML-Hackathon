@@ -239,7 +239,7 @@ export default function ValueScatter({ response }: { response: SearchResponse })
           inert
           aria-hidden="true"
         >
-          <ProductCard candidate={tooltip.candidate} />
+          <ProductCard candidate={tooltip.candidate} preview />
         </div>
       )}
     </section>
