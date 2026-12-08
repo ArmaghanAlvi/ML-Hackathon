@@ -48,8 +48,8 @@ export default function CompareDrawer() {
         aria-controls="compare-drawer"
         tabIndex={open ? -1 : 0}
         aria-hidden={open}
-        className={`fixed right-0 top-1/2 z-[60]
-          flex -translate-y-1/2 items-center gap-2
+        className={`fixed right-0 bottom-[100px] z-[60]
+          flex items-center gap-2
           rounded-l-xl bg-sky-600 px-2.5 py-4
           text-sm font-semibold text-white shadow-lg
           hover:bg-sky-700
@@ -67,6 +67,13 @@ export default function CompareDrawer() {
         </span>
       </button>
 
+      {open && (
+        <div
+            className="fixed inset-0 z-[69] bg-transparent"
+            onClick={() => setOpen(false)}
+            aria-hidden="true"
+        />
+        )}
       {/* Slide-out comparison drawer */}
       <aside
         id="compare-drawer"

@@ -452,16 +452,56 @@ const clearFilters = () => {
           {filteredResponse && (
             <section className="space-y-5">
               <div className="grid items-start gap-6 md:grid-cols-2">
-                <TopThreeList
-                  response={filteredResponse}
-                  onSelectItem={selectTopPick}
-                  pickKeys={['best_value']}
-                  title="Best value picks"
-                />
+                <div className="min-w-0 space-y-4">
+                  <TopThreeList
+                    response={filteredResponse}
+                    onSelectItem={selectTopPick}
+                    pickKeys={['best_value']}
+                    title="Best value picks"
+                  />
+
+                  {/* Best-value weight slider */}
+                  <div className="space-y-2 rounded-lg border
+                    border-slate-300 bg-white p-4 shadow-sm
+                    dark:border-slate-700 dark:bg-slate-900">
+
+                    <label className="block space-y-2 text-sm">
+                      <span className="flex justify-between font-medium">
+                        <span>Best-value rating weight</span>
+                        <span>{bestValueWeight.toFixed(2)}</span>
+                      </span>
+
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.01"
+                        value={bestValueWeight}
+                        onChange={(event) =>
+                          setBestValueWeight(Number(event.currentTarget.value))
+                        }
+                        className="w-full accent-sky-600"
+                      />
+                    </label>
+
+                    <div className="flex justify-between text-xs
+                      text-slate-500 dark:text-slate-400">
+                      <span>Prioritize price</span>
+                      <span>Prioritize rating</span>
+                    </div>
+
+                    <p className="text-xs leading-relaxed
+                      text-slate-600 dark:text-slate-400">
+                      Adjust the slider to balance affordability and
+                      adjusted product ratings. The best-value picks
+                      and graph update automatically.
+                    </p>
+                  </div>
+                </div>
+
                 <ValueScatter
                   response={filteredResponse}
                   weight={bestValueWeight}
-                  onWeightChange={setBestValueWeight}
                   onSelectItem={selectTopPick}
                 />
               </div>
