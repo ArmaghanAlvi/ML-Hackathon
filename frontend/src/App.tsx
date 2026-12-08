@@ -8,6 +8,7 @@ import Results from './pages/Results'
 import type { SearchResponse } from './types/api'
 import ThemeToggle from './components/ThemeToggle'
 import { pickInitialTheme, readThemeChoice, saveThemeChoice, type Theme } from './lib/theme'
+import BackToTop from './components/BackToTop'
 
 interface SearchResult {
   response: SearchResponse
@@ -105,6 +106,7 @@ export default function App() {
           />
         </Routes>
       </main>
+      <BackToTop />
     </div>
   )
 }
