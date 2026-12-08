@@ -25,8 +25,7 @@ export default function CompactItemRow({ candidate, onSelect, position }: Props)
       type="button"
       aria-label={`Go to ${candidate.title || 'Untitled product'} in the item list`}
       onClick={() => onSelect(candidate.id)}
-      className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded px-2 text-left text-sm hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
-    >
+      className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm shadow-sm transition-colors hover:border-sky-400 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-sky-500 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"    >
       {position != null && (
         <span className="w-5 flex-none text-right text-xs text-slate-500 dark:text-slate-400">{position}</span>
       )}
