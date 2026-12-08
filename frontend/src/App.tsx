@@ -10,6 +10,7 @@ import ThemeToggle from './components/ThemeToggle'
 import { pickInitialTheme, readThemeChoice, saveThemeChoice, type Theme } from './lib/theme'
 import BackToTop from './components/BackToTop'
 import { useToast } from './components/Toast'
+import CompareDrawer from './components/CompareDrawer'
 
 interface SearchResult {
   response: SearchResponse
@@ -121,6 +122,7 @@ export default function App() {
         </Routes>
       </main>
       <BackToTop />
+      <CompareDrawer />
     </div>
   )
 }
