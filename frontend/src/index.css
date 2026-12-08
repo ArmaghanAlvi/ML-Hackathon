@@ -18,3 +18,27 @@
   appearance: none;
   display: none;
 }
+
+/* Toasts: animate in from above, but don't animate out (to avoid a jarring effect when the toast is
+   removed from the DOM). */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-in 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-toast-in {
+    animation: none;
+  }
+}

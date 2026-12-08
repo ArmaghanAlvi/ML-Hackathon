@@ -29,6 +29,7 @@ import {
 } from '../lib/filters'
 import { PAGE_SIZE, getPaginationState } from '../lib/pagination'
 import { searchCandidates } from '../lib/search'
+import { useToast } from '../components/Toast'
 
 interface SearchResult {
   response: SearchResponse
@@ -113,6 +114,7 @@ function createItemState(result: SearchResult | null): ItemState {
 }
 
 export default function Results({ value, onChange, onSearch, result, loading, error }: Props) {
+  const showToast = useToast()
   const [activeTab, setActiveTab] = useState<'items' | 'suggestions'>('items')
   const [selectedSuggestion, setSelectedSuggestion] = useState<number | null>(null)
   const [bestValueWeight, setBestValueWeight] = useState(0.5)
@@ -256,17 +258,23 @@ export default function Results({ value, onChange, onSearch, result, loading, er
       })
     }
   }
-  const clearFilters = () => {
-    setItemState((current) => {
-      const currentState = current.result === result ? current : createItemState(result)
-      const defaults = createItemState(result)
-      return {
-        ...defaults,
-        searchInput: currentState.searchInput,
-        searchQuery: currentState.searchQuery,
-      }
-    })
-  }
+const clearFilters = () => {
+  setItemState((current) => {
+    const currentState = current.result === result
+      ? current
+      : createItemState(result)
+
+    const defaults = createItemState(result)
+
+    return {
+      ...defaults,
+      searchInput: currentState.searchInput,
+      searchQuery: currentState.searchQuery,
+    }
+  })
+
+  showToast('All filters cleared.', 'info')
+}
   const updateFilters = (changes: Partial<CandidateFilters>) => {
     setItemState((current) => {
       const currentState = current.result === result ? current : createItemState(result)

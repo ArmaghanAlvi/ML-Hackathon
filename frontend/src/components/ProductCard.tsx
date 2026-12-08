@@ -3,6 +3,7 @@
 import { useId, useState } from 'react'
 import type { Candidate, MatchLabel } from '../types/api'
 import type { DevCandidate } from '../dev/types'
+import ProductImage from './ProductImage'
 
 interface Props {
   candidate: Candidate & Pick<DevCandidate, 'reviews_scanned'>
@@ -49,7 +50,7 @@ export default function ProductCard({ candidate: c, preview = false, id, highlig
     >
       <div className="flex items-start gap-3">
       {c.image_url && (
-        <img src={c.image_url} alt="" className="h-24 w-24 flex-none rounded object-cover" loading="lazy" />
+        <ProductImage key={c.image_url} src={c.image_url} title={c.title || 'Product image'} />
       )}
       {!c.image_url && (
         <div aria-hidden="true" className="flex h-24 w-24 flex-none items-center justify-center rounded bg-slate-100 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
