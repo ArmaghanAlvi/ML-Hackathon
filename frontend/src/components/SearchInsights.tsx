@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { SearchResponse } from '../types/api'
+import type { SearchResponse, Candidate } from '../types/api'
+import DecisionAdvisor from './DecisionAdvisor'
 
 interface Props {
   response: SearchResponse
   filteredCount: number
+  filteredCandidates: Candidate[]
+  bestValueWeight: number
   loading?: boolean
   isMock?: boolean
 }
@@ -49,6 +52,8 @@ function Explanation({ title, children }: {
 export default function SearchInsights({
   response,
   filteredCount,
+  filteredCandidates,
+  bestValueWeight,
   loading = false,
   isMock = false,
 }: Props) {
@@ -303,6 +308,11 @@ export default function SearchInsights({
 
           {panel === 'summary' ? (
             <>
+             <DecisionAdvisor
+                candidates={filteredCandidates}
+                isText={isText}
+                weight={bestValueWeight}
+                />
               {/* Overview statistics */}
               <div className="grid grid-cols-2 gap-2">
                 <Stat label="Total listings" value={total} />

@@ -392,13 +392,15 @@ const clearFilters = () => {
   return (
     <div className="space-y-6">
       {response && (
-      <SearchInsights
-        response={response}
-        filteredCount={matchingCandidates.length}
-        loading={loading}
-        isMock={USE_MOCKS}
-      />
-    )}
+        <SearchInsights
+          response={response}
+          filteredCount={matchingCandidates.length}
+          filteredCandidates={matchingCandidates}
+          bestValueWeight={bestValueWeight}
+          loading={loading}
+          isMock={USE_MOCKS}
+        />
+      )}
       <ImageInput value={value} onChange={onChange} onSubmit={onSearch} compact />
       {response && (
         <p className="overflow-x-auto whitespace-nowrap text-sm text-slate-600 dark:text-slate-400">
