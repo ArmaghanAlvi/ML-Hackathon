@@ -33,7 +33,7 @@ export default function BackToTop() {
       title="Back to top"
       tabIndex={visible ? 0 : -1}
       aria-hidden={!visible}
-      className={`fixed bottom-6 right-6 z-50 flex h-12 w-12
+      className={`fixed bottom-6 right-6 z-50 hidden md:flex h-12 w-12
         items-center justify-center rounded-full
         bg-sky-600 text-white shadow-lg
         hover:bg-sky-700 dark:bg-sky-500

@@ -58,6 +58,29 @@ export default function SearchInsights({
   isMock = false,
 }: Props) {
   const [panel, setPanel] = useState<Panel>(null)
+  useEffect(() => {
+  function handleOpenPanel(event: Event) {
+    const requested = (event as CustomEvent<string>).detail
+
+    if (requested === 'summary' || requested === 'ml') {
+      setPanel(requested)
+    } else {
+      setPanel(null)
+    }
+  }
+
+  window.addEventListener(
+    'snapshop:open-panel',
+    handleOpenPanel
+  )
+
+  return () => {
+    window.removeEventListener(
+      'snapshop:open-panel',
+      handleOpenPanel
+    )
+  }
+}, [])
 
   useEffect(() => {
     if (!panel) return
@@ -174,8 +197,8 @@ export default function SearchInsights({
   return (
     <>
       {/* Small vertical tabs */}
-      <div className={`fixed right-0 bottom-[200px] z-[55]
-        flex flex-col gap-2
+      <div className={`fixed right-0 bottom-[75dvh] z-[55]
+        hidden md:flex translate-y-full -mt-20 flex-col gap-2
         transition-transform duration-300
         motion-reduce:transition-none
         ${panel ? 'translate-x-full' : 'translate-x-0'}`}
@@ -220,15 +243,15 @@ export default function SearchInsights({
         aria-label="Search insights"
         aria-hidden={!panel}
         inert={!panel}
-        className={`fixed 	inset-y-0 right-0 z-[65]
+        className={`fixed inset-y-0 left-0 md:left-auto md:right-0 z-[65]
           flex w-[min(88vw,360px)] flex-col
-          border-l border-slate-200
+          border-r md:border-r-0 md:border-l border-slate-200
           bg-slate-50 text-slate-900 shadow-2xl
           transition-transform duration-300 ease-in-out
           motion-reduce:transition-none
           dark:border-slate-700 dark:bg-slate-950
           dark:text-slate-100
-          ${panel ? 'translate-x-0' : 'translate-x-full'}`}
+          ${panel ? 'translate-x-0' : '-translate-x-full md:translate-x-full'}`}
       >
         {/* Header */}
         <div className="border-b border-slate-200
@@ -261,7 +284,10 @@ export default function SearchInsights({
                 className="h-5 w-5"
                 aria-hidden="true"
               >
-                <path d="m9 6 6 6-6 6" />
+                <path
+                d="m9 6 6 6-6 6"
+                className="rotate-180 origin-center md:rotate-0"
+                />
               </svg>
             </button>
           </div>

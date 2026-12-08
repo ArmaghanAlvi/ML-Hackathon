@@ -31,6 +31,7 @@ import { PAGE_SIZE, getPaginationState } from '../lib/pagination'
 import { searchCandidates } from '../lib/search'
 import { useToast } from '../components/Toast'
 import SearchInsights from '../components/SearchInsights'
+import MobileDock from '../components/MobileDock'
 
 interface SearchResult {
   response: SearchResponse
@@ -390,7 +391,7 @@ const clearFilters = () => {
       .filter((candidate): candidate is DevCandidate => candidate !== undefined) ?? []
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-28 md:pb-0">
       {response && (
         <SearchInsights
           response={response}
@@ -401,6 +402,8 @@ const clearFilters = () => {
           isMock={USE_MOCKS}
         />
       )}
+
+      {response && <MobileDock />}
       <ImageInput value={value} onChange={onChange} onSubmit={onSearch} compact />
       {response && (
         <p className="overflow-x-auto whitespace-nowrap text-sm text-slate-600 dark:text-slate-400">

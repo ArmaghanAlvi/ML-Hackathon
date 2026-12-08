@@ -4,6 +4,25 @@ import { getCompareKey, useCompare } from './CompareContext'
 
 export default function CompareDrawer() {
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+  function handleOpenPanel(event: Event) {
+    const panel = (event as CustomEvent<string>).detail
+
+    setOpen(panel === 'compare')
+  }
+
+  window.addEventListener(
+    'snapshop:open-panel',
+    handleOpenPanel
+  )
+
+  return () => {
+    window.removeEventListener(
+      'snapshop:open-panel',
+      handleOpenPanel
+    )
+  }
+}, [])
   const { items, removeItem, clearAll } = useCompare()
 
   const tabRef = useRef<HTMLButtonElement>(null)
@@ -48,8 +67,8 @@ export default function CompareDrawer() {
         aria-controls="compare-drawer"
         tabIndex={open ? -1 : 0}
         aria-hidden={open}
-        className={`fixed right-0 bottom-[100px] z-[60]
-          flex items-center gap-2
+        className={`fixed right-0 bottom-[40dvh] z-[60]
+          hidden md:flex translate-y-1/2 items-center gap-2
           rounded-l-xl bg-sky-600 px-2.5 py-4
           text-sm font-semibold text-white shadow-lg
           hover:bg-sky-700
