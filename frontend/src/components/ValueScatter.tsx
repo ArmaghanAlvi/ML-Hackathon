@@ -3,7 +3,7 @@
 // re-rank best value with the weight slider. "Other results" (not matched to the photo) are drawn in
 // grey and never count toward the frontier or best value. Pinned points show as full cards (up to 3)
 // or as compact rows (4 or more) that jump to the item card.
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Candidate, SearchResponse } from '../types/api'
 import { topKLists, type RankInput } from '../lib/ranking'
 import { plotPoints, topPlotCandidates, type PlotPoint } from '../lib/plotCandidates'
@@ -40,7 +40,6 @@ export default function ValueScatter({ response, weight, onSelectItem }: Props) 
   const [pinnedIds, setPinnedIds] = useState<string[]>([])
   const plotRef = useRef<HTMLDivElement>(null)
   const pinnedPanelRef = useRef<HTMLDivElement>(null)
-  const weightNoteId = useId()
 
   useEffect(() => {
     if (pinnedIds.length === 0) return
