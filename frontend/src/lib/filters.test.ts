@@ -144,6 +144,19 @@ describe('candidate filters and ranking', () => {
     expect(result.ranking.adjusted_rating).toEqual({ amazon: 4 })
   })
 
+  it('uses the supplied best-value weight when reranking filtered candidates', () => {
+    const candidates = [
+      candidate({ id: 'cheaper', price: 10, rating: 3, review_count: 10 }),
+      candidate({ id: 'higher-rated', price: 20, rating: 5, review_count: 10 }),
+    ]
+
+    const priceWeighted = filterAndRankCandidates(candidates, filters(), 0)
+    const ratingWeighted = filterAndRankCandidates(candidates, filters(), 1)
+
+    expect(priceWeighted.ranking.best_value[0]).toBe('cheaper')
+    expect(ratingWeighted.ranking.best_value[0]).toBe('higher-rated')
+  })
+
   it('uses the text-mode USD pool when match labels are null', () => {
     const textCandidate = candidate({ id: 'text-result', match_label: null, match_score: null })
 

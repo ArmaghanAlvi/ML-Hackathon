@@ -1,6 +1,20 @@
 /* Owner: Stream D · Roadmap: Stage 5a. Tailwind v4 entry. */
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+/* Search boxes that draw their own clear (×) button: hide the browser's built-in one (Chrome, Safari,
+   Edge) so there is only one. Firefox has no built-in button. */
+.own-clear-button::-webkit-search-cancel-button,
+.own-clear-button::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }

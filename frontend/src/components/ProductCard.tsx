@@ -7,6 +7,8 @@ import type { DevCandidate } from '../dev/types'
 interface Props {
   candidate: Candidate & Pick<DevCandidate, 'reviews_scanned'>
   preview?: boolean
+  id?: string
+  highlighted?: boolean
 }
 
 export function formatPrice(c: Candidate): string {
@@ -35,13 +37,16 @@ const matchTooltip: Record<Exclude<MatchLabel, 'none'>, string> = {
   similar: 'Same kind of product, probably a different model',
 }
 
-export default function ProductCard({ candidate: c, preview = false }: Props) {
+export default function ProductCard({ candidate: c, preview = false, id, highlighted = false }: Props) {
   const [expanded, setExpanded] = useState(false)
   const detailsId = useId()
   const showDetails = preview || expanded
 
   return (
-    <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <article
+      id={id}
+      className={`min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition-shadow dark:border-slate-800 dark:bg-slate-900 ${highlighted ? 'ring-2 ring-sky-500 ring-offset-2 dark:ring-offset-slate-950' : ''}`}
+    >
       <div className="flex items-start gap-3">
       {c.image_url && (
         <img src={c.image_url} alt="" className="h-24 w-24 flex-none rounded object-cover" loading="lazy" />
@@ -81,7 +86,7 @@ export default function ProductCard({ candidate: c, preview = false }: Props) {
           </p>
         )}
         {c.reviews_scanned != null && (
-          <p className="text-xs text-slate-500">Trust rating from {c.reviews_scanned.toLocaleString()} reviews</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Trust rating from {c.reviews_scanned.toLocaleString()} reviews</p>
         )}
       </div>
       </div>
@@ -95,7 +100,7 @@ export default function ProductCard({ candidate: c, preview = false }: Props) {
             Visit store
           </a>
         ) : (
-          <p className="text-slate-500">Store link unavailable</p>
+          <p className="text-slate-500 dark:text-slate-400">Store link unavailable</p>
         )}
       </div>
       {!preview && (

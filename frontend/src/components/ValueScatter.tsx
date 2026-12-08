@@ -1,18 +1,23 @@
 // Owner: Stream D · Roadmap: Stage 5e
-// Purpose: plot C7-eligible USD products and re-rank best value with the weight slider.
-import { useState } from 'react'
+// Purpose: plot every USD product with a price and rating (up to 50), mark the C7 Pareto frontier, and
+// re-rank best value with the weight slider. "Other results" (not matched to the photo) are drawn in
+// grey and never count toward the frontier or best value. Pinned points show as full cards (up to 3)
+// or as compact rows (4 or more) that jump to the item card.
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Candidate, SearchResponse } from '../types/api'
 import { topKLists, type RankInput } from '../lib/ranking'
+import { plotPoints, topPlotCandidates, type PlotPoint } from '../lib/plotCandidates'
+import { togglePinnedCandidateId } from '../lib/pinnedPoints'
+import CompactItemRow from './CompactItemRow'
 import ProductCard from './ProductCard'
 
 const WIDTH = 640
 const HEIGHT = 360
 const MARGIN = { top: 24, right: 24, bottom: 56, left: 64 }
+/** With more pinned points than this, pinned items show as compact rows instead of full cards. */
+const MAX_FULL_PINNED_CARDS = 1
 
-interface PlotCandidate {
-  candidate: Candidate
-  adjustedRating: number
-}
+type PlotCandidate = PlotPoint<Candidate>
 
 interface TooltipState {
   candidate: Candidate
@@ -20,51 +25,77 @@ interface TooltipState {
   top: number
 }
 
+interface Props {
+  response: SearchResponse
+  weight: number
+  onWeightChange: (weight: number) => void
+  /** Jump to a product's full card in the item list (used by compact pinned rows). */
+  onSelectItem?: (candidateId: string) => void
+}
+
 function formatPrice(price: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price)
 }
 
-export default function ValueScatter({ response }: { response: SearchResponse }) {
-  const [weight, setWeight] = useState(0.5)
+export default function ValueScatter({ response, weight, onWeightChange, onSelectItem }: Props) {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
-  const [pinnedTooltipId, setPinnedTooltipId] = useState<string | null>(null)
-  const eligible = response.candidates.filter(
-    (candidate) =>
-      (response.mode === 'text' ||
-        candidate.match_label === 'identical' ||
-        candidate.match_label === 'similar') &&
-      candidate.currency === 'USD' &&
-      candidate.price != null &&
-      candidate.price > 0 &&
-      candidate.rating != null,
-  )
-  const rankInputs: RankInput[] = eligible.map((candidate) => ({
-    id: candidate.id,
-    price: candidate.price!,
-    rating: candidate.rating!,
-    review_count: candidate.review_count ?? null,
-  }))
+  const [pinnedIds, setPinnedIds] = useState<string[]>([])
+  const plotRef = useRef<HTMLDivElement>(null)
+  const pinnedPanelRef = useRef<HTMLDivElement>(null)
+  const weightNoteId = useId()
+
+  useEffect(() => {
+    if (pinnedIds.length === 0) return
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (plotRef.current?.contains(target) || pinnedPanelRef.current?.contains(target)) return
+      setPinnedIds([])
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setPinnedIds([])
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [pinnedIds.length])
+  // Every product that can be placed on the chart; the frontier and best value use only the pool.
+  const plotCandidates: PlotCandidate[] = plotPoints(response.candidates)
+  const rankInputs: RankInput[] = plotCandidates
+    .filter(({ inPool }) => inPool)
+    .map(({ candidate }) => ({
+      id: candidate.id,
+      price: candidate.price!,
+      rating: candidate.rating!,
+      review_count: candidate.review_count ?? null,
+    }))
   const ranked = topKLists(rankInputs, weight)
-  const candidatesById = new Map(eligible.map((candidate) => [candidate.id, candidate]))
-  const plotCandidates: PlotCandidate[] = eligible.flatMap((candidate) => {
-    const adjustedRating = ranked.adjusted_rating[candidate.id]
-    if (adjustedRating == null || candidate.price == null || candidate.rating == null) return []
+  const unplottedCount = response.candidates.length - plotCandidates.length
+  const graphCandidates = topPlotCandidates(plotCandidates)
 
-    return [{ candidate, adjustedRating }]
-  })
-
-  if (plotCandidates.length < 2) {
+  if (graphCandidates.length < 2) {
     return (
       <section className="rounded border border-slate-200 p-4 text-sm dark:border-slate-800">
         <p>At least two USD products with a price and rating are needed to show the value chart.</p>
+        {unplottedCount > 0 && (
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            {unplottedCount} {unplottedCount === 1 ? 'item has' : 'items have'} no USD price or no rating.
+          </p>
+        )}
       </section>
     )
   }
 
   const plotWidth = WIDTH - MARGIN.left - MARGIN.right
   const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom
-  const prices = plotCandidates.map(({ candidate }) => candidate.price!)
-  const ratings = plotCandidates.map(({ adjustedRating }) => adjustedRating)
+  const prices = graphCandidates.map(({ candidate }) => candidate.price!)
+  const ratings = graphCandidates.map(({ adjustedRating }) => adjustedRating)
   const minPrice = Math.min(...prices)
   const maxPrice = Math.max(...prices)
   const minRating = Math.min(...ratings)
@@ -74,8 +105,8 @@ export default function ValueScatter({ response }: { response: SearchResponse })
   const y = (rating: number) =>
     MARGIN.top + (1 - (maxRating === minRating ? 0.5 : (rating - minRating) / (maxRating - minRating))) * plotHeight
   const frontier = new Set(ranked.frontier)
-  const bestValueTopThree = ranked.best_value
-    .map((id) => candidatesById.get(id))
+  const pinnedCandidates = pinnedIds
+    .map((id) => graphCandidates.find(({ candidate }) => candidate.id === id)?.candidate)
     .filter((candidate): candidate is Candidate => candidate !== undefined)
 
   function showTooltip(candidate: Candidate, x: number, y: number) {
@@ -96,18 +127,34 @@ export default function ValueScatter({ response }: { response: SearchResponse })
     })
   }
 
+  function togglePinned(candidate: Candidate) {
+    const alreadyPinned = pinnedIds.includes(candidate.id)
+    setPinnedIds((current) => togglePinnedCandidateId(current, candidate.id))
+    if (alreadyPinned || tooltip?.candidate.id === candidate.id) setTooltip(null)
+  }
+
   return (
     <section className="space-y-4 rounded border border-slate-200 p-4 dark:border-slate-800">
       <div>
         <h2 className="font-semibold">Price vs. adjusted rating</h2>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Green markers are on the Pareto frontier.
+          Green markers are on the Pareto frontier. Grey markers are other results (not matched to your photo).
         </p>
+        {graphCandidates.length < plotCandidates.length && (
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            Showing top {graphCandidates.length} of {plotCandidates.length}
+          </p>
+        )}
+        {unplottedCount > 0 && (
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            {unplottedCount} {unplottedCount === 1 ? 'item isn’t' : 'items aren’t'} on the chart (no USD price or no rating).
+          </p>
+        )}
       </div>
-      <div className="w-full overflow-x-auto">
+      <div ref={plotRef} className="w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          role="img"
+          role="group"
           aria-label="Scatter plot of USD product prices and adjusted ratings"
           className="mx-auto block w-full min-w-[360px] max-w-3xl"
         >
@@ -155,42 +202,48 @@ export default function ValueScatter({ response }: { response: SearchResponse })
           >
             {minRating.toFixed(2)}
           </text>
-          {plotCandidates.map(({ candidate, adjustedRating }) => (
+          {/* Other results first, so matched products are drawn on top of them. */}
+          {[...graphCandidates.filter(({ inPool }) => !inPool), ...graphCandidates.filter(({ inPool }) => inPool)].map(({ candidate, adjustedRating, inPool }) => (
             <g key={candidate.id}>
               <circle
                 cx={x(candidate.price!)}
                 cy={y(adjustedRating)}
-                r={frontier.has(candidate.id) ? 8 : 6}
-                fill={frontier.has(candidate.id) ? '#16a34a' : '#0284c7'}
-                stroke={frontier.has(candidate.id) ? '#14532d' : '#0c4a6e'}
-                strokeWidth={frontier.has(candidate.id) ? 2 : 1}
+                r={pinnedIds.includes(candidate.id) ? 10 : frontier.has(candidate.id) ? 8 : inPool ? 6 : 5}
+                fill={frontier.has(candidate.id) ? '#16a34a' : inPool ? '#0284c7' : '#94a3b8'}
+                fillOpacity={inPool || pinnedIds.includes(candidate.id) ? 1 : 0.7}
+                stroke={pinnedIds.includes(candidate.id) ? '#d97706' : frontier.has(candidate.id) ? '#14532d' : inPool ? '#0c4a6e' : '#475569'}
+                strokeWidth={pinnedIds.includes(candidate.id) ? 4 : frontier.has(candidate.id) ? 2 : 1}
                 tabIndex={0}
-                role="img"
-                aria-label={`${candidate.title}, ${formatPrice(candidate.price!)}; adjusted rating ${adjustedRating.toFixed(2)}`}
-                onPointerEnter={(event) => showTooltip(candidate, event.clientX, event.clientY)}
-                onPointerMove={(event) => {
-                  if (event.pointerType !== 'touch') showTooltip(candidate, event.clientX, event.clientY)
-                }}
-                onPointerLeave={() => {
-                  if (pinnedTooltipId !== candidate.id) setTooltip(null)
-                }}
-                onPointerDown={(event) => {
-                  if (event.pointerType !== 'touch') return
-                  event.preventDefault()
-                  if (pinnedTooltipId === candidate.id) {
-                    setPinnedTooltipId(null)
-                    setTooltip(null)
-                  } else {
-                    setPinnedTooltipId(candidate.id)
+                role="button"
+                aria-pressed={pinnedIds.includes(candidate.id)}
+                aria-label={`${candidate.title}, ${formatPrice(candidate.price!)}; adjusted rating ${adjustedRating.toFixed(2)}${inPool ? '' : '; other result'}`}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === 'mouse' && !pinnedIds.includes(candidate.id)) {
                     showTooltip(candidate, event.clientX, event.clientY)
                   }
                 }}
+                onPointerMove={(event) => {
+                  if (event.pointerType === 'mouse' && !pinnedIds.includes(candidate.id)) {
+                    showTooltip(candidate, event.clientX, event.clientY)
+                  }
+                }}
+                onPointerLeave={() => {
+                  if (!pinnedIds.includes(candidate.id)) setTooltip(null)
+                }}
+                onClick={() => togglePinned(candidate)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    togglePinned(candidate)
+                  }
+                }}
                 onFocus={(event) => {
+                  if (pinnedIds.includes(candidate.id)) return
                   const rect = event.currentTarget.getBoundingClientRect()
                   showTooltip(candidate, rect.left + rect.width / 2, rect.top + rect.height / 2)
                 }}
                 onBlur={() => {
-                  if (pinnedTooltipId !== candidate.id) setTooltip(null)
+                  if (!pinnedIds.includes(candidate.id)) setTooltip(null)
                 }}
                 className="cursor-pointer outline-none focus-visible:stroke-slate-950 focus-visible:stroke-[3px] dark:focus-visible:stroke-white"
               >
@@ -199,38 +252,87 @@ export default function ValueScatter({ response }: { response: SearchResponse })
           ))}
         </svg>
       </div>
-      <label className="block space-y-1 text-sm">
-        <span className="flex justify-between">
-          <span>Best-value rating weight</span>
-          <span>{weight.toFixed(2)}</span>
-        </span>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value={weight}
-          onChange={(event) => setWeight(Number(event.currentTarget.value))}
-          className="w-full"
-        />
-      </label>
-      <div className="space-y-2">
-        <h3 className="font-medium">Best value (top 3)</h3>
-        {bestValueTopThree.length ? (
-          <ol className="list-decimal space-y-1 pl-5 text-sm">
-            {bestValueTopThree.map((candidate) => (
-              <li key={candidate.id}>
-                <span className="font-medium">{candidate.title}</span>
-                {' · '}
-                {formatPrice(candidate.price!)}
-                {' · adjusted rating '}
-                {ranked.adjusted_rating[candidate.id].toFixed(2)}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="text-sm text-slate-500">No rated products are available for ranking.</p>
-        )}
+      {pinnedCandidates.length > 0 && (
+        <div ref={pinnedPanelRef} className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-medium">Pinned products</h3>
+            <button
+              type="button"
+              onClick={() => setPinnedIds([])}
+              className="min-h-11 rounded px-3 text-sm font-medium text-sky-700 underline hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-sky-300 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
+            >
+              Clear
+            </button>
+          </div>
+          {pinnedCandidates.length > MAX_FULL_PINNED_CARDS ? (
+            <ul className="space-y-1">
+              {pinnedCandidates.map((candidate) => (
+                <li key={candidate.id} className="flex min-w-0 items-center gap-1">
+                  <div className="min-w-0 flex-1">
+                    {onSelectItem ? (
+                      <CompactItemRow candidate={candidate} onSelect={onSelectItem} />
+                    ) : (
+                      <p className="truncate px-2 text-sm" title={candidate.title}>{candidate.title}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Unpin ${candidate.title}`}
+                    onClick={() => setPinnedIds((current) => current.filter((id) => id !== candidate.id))}
+                    className="min-h-11 min-w-11 flex-none rounded text-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-wrap items-start gap-3">
+              {pinnedCandidates.map((candidate) => (
+                <div key={candidate.id} className="min-w-0 flex-1 sm:max-w-sm">
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      aria-label={`Unpin ${candidate.title}`}
+                      onClick={() => setPinnedIds((current) => current.filter((id) => id !== candidate.id))}
+                      className="min-h-11 min-w-11 rounded text-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <ProductCard candidate={candidate} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="space-y-1">
+        <label className="block space-y-1 text-sm">
+          <span className="flex justify-between">
+            <span>Best-value rating weight</span>
+            <span>{weight.toFixed(2)}</span>
+          </span>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={weight}
+            onChange={(event) => onWeightChange(Number(event.currentTarget.value))}
+            aria-describedby={weightNoteId}
+            className="w-full"
+          />
+        </label>
+        {/* w = 0 (left) ranks by price only, w = 1 (right) by rating only: see weightedValue in lib/ranking.ts. */}
+        <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400" aria-hidden="true">
+          <span>Price</span>
+          <span>Rating</span>
+        </div>
+        <p id={weightNoteId} className="text-xs italic text-slate-600 dark:text-slate-400">
+          Slide toward Price to favor cheaper listings (often similar alternatives). Slide toward Rating to favor
+          better-reviewed listings (often the exact product, at a higher price).
+        </p>
       </div>
       {tooltip && (
         <div

@@ -1,5 +1,7 @@
 // Owner: Stream D · Roadmap: Stage 5b
-// Purpose: camera capture / upload (capture="environment"), image URL, optional text refinement.
+// Purpose: photo upload (camera, library, files, screenshots), image URL, optional text refinement.
+// Big photos are shrunk before upload (lib/prepareImage); small JPEG/PNG files are sent unchanged so
+// cached demo photos still hit the backend cache.
 import {
   useCallback,
   useEffect,
@@ -9,6 +11,7 @@ import {
   type FormEvent,
   type SetStateAction,
 } from 'react'
+import { prepareImage } from '../lib/prepareImage'
 import type { SearchRequest } from '../types/api'
 
 export interface ImageInputValue {
@@ -24,15 +27,6 @@ interface Props {
   compact?: boolean
 }
 
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
-
 export default function ImageInput({ value, onChange, onSubmit, disabled, compact = false }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null)
@@ -40,7 +34,7 @@ export default function ImageInput({ value, onChange, onSubmit, disabled, compac
 
   const setImageFile = useCallback(async (file: File, submitSearch = false) => {
     try {
-      const dataUrl = await readAsDataUrl(file)
+      const { dataUrl } = await prepareImage(file)
       const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
       const nextValue: ImageInputValue = {
         request: {
