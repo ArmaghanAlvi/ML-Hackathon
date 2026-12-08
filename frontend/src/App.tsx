@@ -1,5 +1,5 @@
 // Owner: Stream D · Roadmap: Stage 5a. Routes: / (Home), /results, /camera.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 import { USE_MOCKS, search } from './api/client'
 import type { ImageInputValue } from './components/ImageInput'
@@ -7,6 +7,8 @@ import Camera from './pages/Camera'
 import Home from './pages/Home'
 import Results from './pages/Results'
 import type { SearchResponse } from './types/api'
+import ThemeToggle from './components/ThemeToggle'
+import { pickInitialTheme, readThemeChoice, saveThemeChoice, type Theme } from './lib/theme'
 
 interface SearchResult {
   response: SearchResponse
@@ -14,6 +16,15 @@ interface SearchResult {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<Theme>(() => {
+    let prefersDark = false
+    try {
+      prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    } catch {
+      prefersDark = false
+    }
+    return pickInitialTheme(readThemeChoice(), prefersDark)
+  })
   const [draft, setDraft] = useState<ImageInputValue>({
     request: { image_base64: null, image_url: null, text: '', box: null },
     previewSrc: null,
@@ -22,6 +33,16 @@ export default function App() {
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState<string | null>(null)
   const searchId = useRef(0)
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+  }, [theme])
+
+  function toggleTheme() {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    setTheme(nextTheme)
+    saveThemeChoice(nextTheme)
+  }
 
   async function runSearch(value: ImageInputValue) {
     const requestId = ++searchId.current
@@ -46,9 +67,12 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-        <Link to="/" className="font-semibold">
-          SnapShop
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/" className="font-semibold">
+            SnapShop
+          </Link>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        </div>
         <nav className="flex items-center gap-3 text-sm">
           {USE_MOCKS && <span className="rounded bg-amber-200 px-2 py-0.5 text-amber-900">mock data</span>}
           <Link to="/camera" className="underline">

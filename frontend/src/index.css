@@ -1,6 +1,11 @@
 /* Owner: Stream D · Roadmap: Stage 5a. Tailwind v4 entry. */
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
 }

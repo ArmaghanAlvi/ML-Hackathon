@@ -1,7 +1,7 @@
 // Owner: Stream D · Roadmap: Stage 5d
 // Purpose: show the SearchResponse: pipeline animation, detections, top-3 tabs, cards, value scatter.
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import DetectionOverlay from '../components/DetectionOverlay'
 import ImageInput, { type ImageInputValue } from '../components/ImageInput'
@@ -30,6 +30,10 @@ import {
 interface SearchResult {
   response: SearchResponse
   imageSrc: string | null
+}
+
+function itemCardId(candidateId: string): string {
+  return `item-${encodeURIComponent(candidateId)}`
 }
 
 interface Props {
@@ -101,6 +105,9 @@ function createItemState(result: SearchResult | null): ItemState {
 export default function Results({ value, onChange, onSearch, result, loading, error }: Props) {
   const [activeTab, setActiveTab] = useState<'items' | 'suggestions'>('items')
   const [selectedSuggestion, setSelectedSuggestion] = useState<number | null>(null)
+  const [bestValueWeight, setBestValueWeight] = useState(0.5)
+  const [highlightedCandidateId, setHighlightedCandidateId] = useState<string | null>(null)
+  const highlightTimer = useRef<number | null>(null)
   const [itemState, setItemState] = useState<ItemState>(() => createItemState(null))
   // Sample stand-ins (extra "none" products, suggestion chips) only in mock mode, never in live results.
   const response: DevSearchResponse | null = result
@@ -119,7 +126,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   const sellerOptions = getSellerOptions(response?.candidates ?? [])
   const conditionOptions = getConditionOptions(response?.candidates ?? [])
   const filtered = response
-    ? filterAndRankCandidates(response.candidates, filters)
+    ? filterAndRankCandidates(response.candidates, filters, bestValueWeight)
     : null
   const filteredResponse: SearchResponse | null = response && filtered
     ? {
@@ -139,6 +146,28 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   const visibleOtherCandidates = visibleCandidates.filter((candidate) => candidate.match_label === 'none')
   const otherResultCount = filteredCandidates.filter((candidate) => candidate.match_label === 'none').length
   const visibleMainCandidates = visibleCandidates.filter((candidate) => candidate.match_label !== 'none')
+  const selectTopPick = (candidateId: string) => {
+    const candidateIndex = filteredCandidates.findIndex((candidate) => candidate.id === candidateId)
+    if (candidateIndex < 0) return
+
+    setActiveTab('items')
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      return { ...currentState, visibleCount: Math.max(currentState.visibleCount, candidateIndex + 1) }
+    })
+    setHighlightedCandidateId(candidateId)
+    if (highlightTimer.current != null) window.clearTimeout(highlightTimer.current)
+    window.requestAnimationFrame(() => {
+      document.getElementById(itemCardId(candidateId))?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'center',
+      })
+    })
+    highlightTimer.current = window.setTimeout(() => {
+      setHighlightedCandidateId((current) => current === candidateId ? null : current)
+      highlightTimer.current = null
+    }, 2000)
+  }
   const updateFilters = (changes: Partial<CandidateFilters>) => {
     setItemState((current) => {
       const currentState = current.result === result ? current : createItemState(result)
@@ -281,7 +310,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
           {response ? 'Searching… Previous results remain visible.' : 'Searching…'}
         </p>
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {response ? (
         <>
           {isTextMode && (
@@ -300,7 +329,16 @@ export default function Results({ value, onChange, onSearch, result, loading, er
               }
             />
           )}
-          {filteredResponse && <TopThreeList response={filteredResponse} />}
+          {filteredResponse && (
+            <section className="grid items-start gap-6 md:grid-cols-2">
+              <TopThreeList response={filteredResponse} onSelectItem={selectTopPick} />
+              <ValueScatter
+                response={filteredResponse}
+                weight={bestValueWeight}
+                onWeightChange={setBestValueWeight}
+              />
+            </section>
+          )}
           <section className="space-y-4">
             <div role="tablist" aria-label="Product results" className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
               <button
@@ -392,7 +430,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                                   className="h-4 w-4"
                                 />
                                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                                <span className="text-slate-500">{option.count}</span>
+                                <span className="text-slate-500 dark:text-slate-400">{option.count}</span>
                               </label>
                             ))}
                           </div>
@@ -516,7 +554,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                   Showing {visibleCandidates.length} of {filteredCandidates.length} items
                 </p>
                 {visibleCandidates.length === 0 ? (
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500">
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
                     <p>
                       {filters.condition.length === 0
                         ? 'Select at least one condition.'
@@ -535,7 +573,12 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                     {visibleMainCandidates.length > 0 && (
                       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {visibleMainCandidates.map((candidate) => (
-                          <ProductCard key={candidate.id} candidate={candidate} />
+                          <ProductCard
+                            key={candidate.id}
+                            id={itemCardId(candidate.id)}
+                            candidate={candidate}
+                            highlighted={highlightedCandidateId === candidate.id}
+                          />
                         ))}
                       </div>
                     )}
@@ -549,7 +592,12 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                         </summary>
                         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
                           {visibleOtherCandidates.map((candidate) => (
-                            <ProductCard key={candidate.id} candidate={candidate} />
+                            <ProductCard
+                              key={candidate.id}
+                              id={itemCardId(candidate.id)}
+                              candidate={candidate}
+                              highlighted={highlightedCandidateId === candidate.id}
+                            />
                           ))}
                         </div>
                       </details>
@@ -574,7 +622,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
             ) : (
               <div role="tabpanel" className="space-y-4">
                 {suggestions.length === 0 ? (
-                  <p className="text-sm text-slate-500">No suggestions available yet.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">No suggestions available yet.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {suggestions.map((suggestion, index) => (
@@ -610,9 +658,9 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                   </div>
                 )}
                 {suggestions.length === 0 ? null : selectedSuggestion == null ? (
-                  <p className="text-sm text-slate-500">Choose a suggestion to see matching products.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">Choose a suggestion to see matching products.</p>
                 ) : !selectedSuggestionData ? (
-                  <p className="text-sm text-slate-500">Choose a suggestion to see matching products.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">Choose a suggestion to see matching products.</p>
                 ) : suggestedCandidates.length ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {suggestedCandidates.map((candidate) => (
@@ -620,12 +668,11 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-500">No products for this suggestion.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">No products for this suggestion.</p>
                 )}
               </div>
             )}
           </section>
-          {filteredResponse && <ValueScatter response={filteredResponse} />}
         </>
       ) : (
         <p>

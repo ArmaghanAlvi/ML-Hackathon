@@ -6,6 +6,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f172a" />
     <title>SnapShop</title>
+    <script>
+      (function () {
+        var theme = null
+        try {
+          var saved = localStorage.getItem('snapshop-theme')
+          if (saved === 'light' || saved === 'dark') theme = saved
+        } catch (_) {}
+        if (theme === null) {
+          try {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          } catch (_) {
+            theme = 'light'
+          }
+        }
+        document.documentElement.classList.toggle('dark', theme === 'dark')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
