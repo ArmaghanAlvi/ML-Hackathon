@@ -9,6 +9,8 @@ import type { SearchResponse } from './types/api'
 import ThemeToggle from './components/ThemeToggle'
 import { pickInitialTheme, readThemeChoice, saveThemeChoice, type Theme } from './lib/theme'
 import BackToTop from './components/BackToTop'
+import { useToast } from './components/Toast'
+import CompareDrawer from './components/CompareDrawer'
 
 interface SearchResult {
   response: SearchResponse
@@ -16,6 +18,7 @@ interface SearchResult {
 }
 
 export default function App() {
+  const showToast = useToast()
   const [theme, setTheme] = useState<Theme>(() => {
     let prefersDark = false
     try {
@@ -54,10 +57,22 @@ export default function App() {
       const response = await search(value.request)
       if (requestId === searchId.current) {
         setResult({ response, imageSrc: value.previewSrc })
+
+        showToast(
+          USE_MOCKS
+            ? 'Mock search complete.'
+            : 'Search complete. Results are ready!',
+          'success'
+        )
       }
     } catch (e) {
       if (requestId === searchId.current) {
         setSearchError(e instanceof Error ? e.message : String(e))
+
+        showToast(
+          'Search failed. Please try again.',
+          'error'
+        )
       }
     } finally {
       if (requestId === searchId.current) setSearching(false)
@@ -107,6 +122,7 @@ export default function App() {
         </Routes>
       </main>
       <BackToTop />
+      <CompareDrawer />
     </div>
   )
 }
