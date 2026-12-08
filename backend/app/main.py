@@ -22,7 +22,12 @@ FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    matcher_service.get_matcher()  # load the matcher once at startup (C2 stub is cheap)
+    m = matcher_service.get_matcher()  # load the matcher once at startup
+    if m.backend == "siglip":
+        # Warm-up: import torch and load SigLIP 2 before the port opens, so a ready instance never
+        # makes the first search pay ~40 s for model loading (cloud deploy, Breakdown 4 Step 6).
+        from PIL import Image
+        m.score(Image.new("RGB", (224, 224), "white"), [Image.new("RGB", (224, 224), "black")])
     yield
 
 

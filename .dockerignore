@@ -1,0 +1,39 @@
+# Keep the upload small and secret-free (Cloud Run image for SnapShop)
+.git
+.github
+.venv*
+venv
+.DS_Store
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+frontend/dist
+frontend/dev-dist
+snapshots
+*.zip
+
+# Secrets: never upload
+.env
+.env.local
+*.env.local
+
+# Data, weights, real photos, notebooks: not needed to serve
+ml/data
+ml/artifacts/models
+ml/artifacts/figures/local
+ml/notebooks
+labeling
+*.pt
+*.pth
+*.safetensors
+*.npy
+*.npz
+*.onnx
+*.mp4
+spike_detect_out
+
+# Local SerpApi cache (fresh phone photos never hit it; keep the folder's .gitkeep)
+backend/app/cache/*.json
+backend/app/cache/*.jsonl
+backend/app/cache/*.tmp
+backend/app/cache/images
