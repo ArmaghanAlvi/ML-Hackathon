@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Candidate, SearchResponse } from '../types/api'
 import { topKLists, type RankInput } from '../lib/ranking'
+import { topPlotCandidates } from '../lib/plotCandidates'
 import { togglePinnedCandidateId } from '../lib/pinnedPoints'
 import ProductCard from './ProductCard'
 
@@ -81,8 +82,9 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
 
     return [{ candidate, adjustedRating }]
   })
+  const graphCandidates = topPlotCandidates(plotCandidates)
 
-  if (plotCandidates.length < 2) {
+  if (graphCandidates.length < 2) {
     return (
       <section className="rounded border border-slate-200 p-4 text-sm dark:border-slate-800">
         <p>At least two USD products with a price and rating are needed to show the value chart.</p>
@@ -92,8 +94,8 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
 
   const plotWidth = WIDTH - MARGIN.left - MARGIN.right
   const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom
-  const prices = plotCandidates.map(({ candidate }) => candidate.price!)
-  const ratings = plotCandidates.map(({ adjustedRating }) => adjustedRating)
+  const prices = graphCandidates.map(({ candidate }) => candidate.price!)
+  const ratings = graphCandidates.map(({ adjustedRating }) => adjustedRating)
   const minPrice = Math.min(...prices)
   const maxPrice = Math.max(...prices)
   const minRating = Math.min(...ratings)
@@ -104,7 +106,7 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
     MARGIN.top + (1 - (maxRating === minRating ? 0.5 : (rating - minRating) / (maxRating - minRating))) * plotHeight
   const frontier = new Set(ranked.frontier)
   const pinnedCandidates = pinnedIds
-    .map((id) => eligible.find((candidate) => candidate.id === id))
+    .map((id) => graphCandidates.find(({ candidate }) => candidate.id === id)?.candidate)
     .filter((candidate): candidate is Candidate => candidate !== undefined)
 
   function showTooltip(candidate: Candidate, x: number, y: number) {
@@ -138,6 +140,11 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
         <p className="text-sm text-slate-600 dark:text-slate-400">
           Green markers are on the Pareto frontier.
         </p>
+        {graphCandidates.length < plotCandidates.length && (
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            Showing top {graphCandidates.length} of {plotCandidates.length}
+          </p>
+        )}
       </div>
       <div ref={plotRef} className="w-full overflow-x-auto">
         <svg
@@ -190,7 +197,7 @@ export default function ValueScatter({ response, weight, onWeightChange }: Props
           >
             {minRating.toFixed(2)}
           </text>
-          {plotCandidates.map(({ candidate, adjustedRating }) => (
+          {graphCandidates.map(({ candidate, adjustedRating }) => (
             <g key={candidate.id}>
               <circle
                 cx={x(candidate.price!)}

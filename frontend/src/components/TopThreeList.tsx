@@ -15,6 +15,16 @@ const ACCENTS: Record<(typeof PICKS)[number]['key'], string> = {
   best_value: 'text-sky-700 dark:text-sky-300',
 }
 
+type PickKey = (typeof PICKS)[number]['key']
+
+interface Props {
+  response: SearchResponse
+  onSelectItem: (candidateId: string) => void
+  pickKeys?: PickKey[]
+  title?: string
+  splitColumns?: boolean
+}
+
 function formatPrice(candidate: Candidate): string {
   if (candidate.price == null) return 'No price'
   try {
@@ -27,12 +37,12 @@ function formatPrice(candidate: Candidate): string {
 export default function TopThreeList({
   response,
   onSelectItem,
-}: {
-  response: SearchResponse
-  onSelectItem: (candidateId: string) => void
-}) {
+  pickKeys = PICKS.map((pick) => pick.key),
+  title,
+  splitColumns = false,
+}: Props) {
   const byId = new Map(response.candidates.map((c) => [c.id, c]))
-  const picks = PICKS.map((pick) => ({
+  const picks = PICKS.filter((pick) => pickKeys.includes(pick.key)).map((pick) => ({
     ...pick,
     items: response[pick.key]
       .map((id) => byId.get(id))
@@ -41,10 +51,19 @@ export default function TopThreeList({
 
   return (
     <section className="min-w-0 space-y-3">
-      <h2 className="font-semibold">Top picks</h2>
-      <div className="space-y-2">
-        {picks.map((pick) => (
-          <section key={pick.key} className="space-y-1 border-b border-slate-200 pb-2 last:border-b-0 dark:border-slate-800">
+      {title && <h2 className="font-semibold">{title}</h2>}
+      <div className={splitColumns ? 'grid grid-cols-1 gap-4 md:grid-cols-2' : 'space-y-2'}>
+        {picks.map((pick, index) => (
+          <section
+            key={pick.key}
+            className={`min-w-0 space-y-1 border-b border-slate-200 pb-2 dark:border-slate-800 ${
+              splitColumns
+                ? index === 0
+                  ? 'md:border-b-0 md:border-r md:pr-4'
+                  : 'md:border-b-0 md:pl-4'
+                : 'last:border-b-0'
+            }`}
+          >
             <h3 className={`flex items-center gap-2 text-sm font-semibold ${ACCENTS[pick.key]}`}>
               <span aria-hidden="true" className="text-xs">●</span>
               {pick.label}

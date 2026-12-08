@@ -1,9 +1,8 @@
-// Owner: Stream D · Roadmap: Stage 5a. Routes: / (Home), /results, /camera.
+// Owner: Stream D · Roadmap: Stage 5a. Routes: / (Home), /results.
 import { useEffect, useRef, useState } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 import { USE_MOCKS, search } from './api/client'
 import type { ImageInputValue } from './components/ImageInput'
-import Camera from './pages/Camera'
 import Home from './pages/Home'
 import Results from './pages/Results'
 import type { SearchResponse } from './types/api'
@@ -75,9 +74,6 @@ export default function App() {
         </div>
         <nav className="flex items-center gap-3 text-sm">
           {USE_MOCKS && <span className="rounded bg-amber-200 px-2 py-0.5 text-amber-900">mock data</span>}
-          <Link to="/camera" className="underline">
-            Live camera
-          </Link>
         </nav>
       </header>
       <main className="mx-auto max-w-5xl p-4">
@@ -107,7 +103,6 @@ export default function App() {
               />
             }
           />
-          <Route path="/camera" element={<Camera />} />
         </Routes>
       </main>
     </div>
