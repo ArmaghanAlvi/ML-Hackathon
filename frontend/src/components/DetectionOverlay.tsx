@@ -16,21 +16,23 @@ export default function DetectionOverlay({ imageSrc, detections, selected, onSel
     <section className="space-y-2">
       <h2 className="text-lg font-semibold">Detections</h2>
       {imageSrc && (
-        <div className="relative inline-block max-w-full">
-          <img src={imageSrc} alt="query" className="max-h-64 rounded" />
-          {detections.map((b, i) => (
-            <button
-              type="button"
-              key={i}
-              aria-label={`${same(b, selected) ? 'Deselect' : 'Select'} ${b.label} detection`}
-              aria-pressed={same(b, selected)}
-              onClick={() => onSelectionChange(same(b, selected) ? null : b)}
-              className={`absolute cursor-pointer border-2 p-0 ${
-                same(b, selected) ? 'border-sky-500 bg-sky-500/10' : 'border-slate-300 bg-transparent'
-              }`}
-              style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }}
-            />
-          ))}
+        <div className="flex w-full justify-center md:mx-auto md:max-w-4xl">
+          <div className="relative w-full md:w-auto md:max-w-full">
+            <img src={imageSrc} alt="query" className="block h-auto w-full rounded md:max-h-[32rem] md:w-auto md:max-w-full" />
+            {detections.map((b, i) => (
+              <button
+                type="button"
+                key={i}
+                aria-label={`${same(b, selected) ? 'Deselect' : 'Select'} ${b.label} detection`}
+                aria-pressed={same(b, selected)}
+                onClick={() => onSelectionChange(same(b, selected) ? null : b)}
+                className={`absolute cursor-pointer border-2 p-0 ${
+                  same(b, selected) ? 'border-sky-500 bg-sky-500/10' : 'border-slate-300 bg-transparent'
+                }`}
+                style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }}
+              />
+            ))}
+          </div>
         </div>
       )}
       <ul className="text-sm">

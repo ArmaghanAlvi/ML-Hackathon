@@ -1,12 +1,13 @@
 // Owner: Stream D · Roadmap: Stage 5d
 // Purpose: show the SearchResponse: pipeline animation, detections, top-3 tabs, cards, value scatter.
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import DetectionOverlay from '../components/DetectionOverlay'
 import ImageInput, { type ImageInputValue } from '../components/ImageInput'
 import PipelineAnimation from '../components/PipelineAnimation'
 import ProductCard from '../components/ProductCard'
+import Pagination from '../components/Pagination'
 import TopThreeList from '../components/TopThreeList'
 import ValueScatter from '../components/ValueScatter'
 import { USE_MOCKS } from '../api/client'
@@ -26,10 +27,16 @@ import {
   type CandidateFilters,
   type NumericFilterKey,
 } from '../lib/filters'
+import { getPaginationState } from '../lib/pagination'
+import { searchCandidates } from '../lib/search'
 
 interface SearchResult {
   response: SearchResponse
   imageSrc: string | null
+}
+
+function itemCardId(candidateId: string): string {
+  return `item-${encodeURIComponent(candidateId)}`
 }
 
 interface Props {
@@ -58,7 +65,9 @@ type NumericInputDrafts = Record<NumericFilterKey, NumericInputDraft>
 interface ItemState {
   result: SearchResult | null
   filters: CandidateFilters
-  visibleCount: number
+  page: number
+  searchInput: string
+  searchQuery: string
   numericInputs: NumericInputDrafts
 }
 
@@ -86,7 +95,9 @@ function createItemState(result: SearchResult | null): ItemState {
   return {
     result,
     filters: { ...DEFAULT_CANDIDATE_FILTERS, condition: conditions },
-    visibleCount: 10,
+    page: 1,
+    searchInput: '',
+    searchQuery: '',
     numericInputs: {
       minPrice: emptyInput(),
       maxPrice: emptyInput(),
@@ -101,6 +112,10 @@ function createItemState(result: SearchResult | null): ItemState {
 export default function Results({ value, onChange, onSearch, result, loading, error }: Props) {
   const [activeTab, setActiveTab] = useState<'items' | 'suggestions'>('items')
   const [selectedSuggestion, setSelectedSuggestion] = useState<number | null>(null)
+  const [bestValueWeight, setBestValueWeight] = useState(0.5)
+  const [highlightedCandidateId, setHighlightedCandidateId] = useState<string | null>(null)
+  const searchTimer = useRef<number | null>(null)
+  const itemListRef = useRef<HTMLDivElement>(null)
   const [itemState, setItemState] = useState<ItemState>(() => createItemState(null))
   // Sample stand-ins (extra "none" products, suggestion chips) only in mock mode, never in live results.
   const response: DevSearchResponse | null = result
@@ -111,7 +126,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   const currentItemState = itemState.result === result
     ? itemState
     : createItemState(result)
-  const { filters, visibleCount, numericInputs } = currentItemState
+  const { filters, page, searchInput, searchQuery, numericInputs } = currentItemState
   const isTextMode = response?.mode === 'text'
   const imageSrc = result?.imageSrc ?? null
   const suggestions = response?.suggestions ?? []
@@ -119,7 +134,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
   const sellerOptions = getSellerOptions(response?.candidates ?? [])
   const conditionOptions = getConditionOptions(response?.candidates ?? [])
   const filtered = response
-    ? filterAndRankCandidates(response.candidates, filters)
+    ? filterAndRankCandidates(response.candidates, filters, bestValueWeight)
     : null
   const filteredResponse: SearchResponse | null = response && filtered
     ? {
@@ -134,18 +149,114 @@ export default function Results({ value, onChange, onSearch, result, loading, er
         frontier: filtered.ranking.frontier,
       }
     : null
-  const filteredCandidates = filtered?.candidates ?? []
-  const visibleCandidates = filteredCandidates.slice(0, visibleCount)
+  const filteredCandidates = filteredResponse?.candidates ?? []
+  const matchingCandidates = searchCandidates(filteredCandidates, searchQuery, filters.sortBy)
+  const pagination = getPaginationState(matchingCandidates.length, page)
+  const visibleCandidates = matchingCandidates.slice(pagination.startIndex, pagination.endIndex)
   const visibleOtherCandidates = visibleCandidates.filter((candidate) => candidate.match_label === 'none')
-  const otherResultCount = filteredCandidates.filter((candidate) => candidate.match_label === 'none').length
+  const otherResultCount = matchingCandidates.filter((candidate) => candidate.match_label === 'none').length
   const visibleMainCandidates = visibleCandidates.filter((candidate) => candidate.match_label !== 'none')
+  const selectTopPick = (candidateId: string) => {
+    const candidateIndex = filteredCandidates.findIndex((candidate) => candidate.id === candidateId)
+    if (candidateIndex < 0) return
+
+    setActiveTab('items')
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      return {
+        ...currentState,
+        page: Math.floor(candidateIndex / 25) + 1,
+        searchInput: '',
+        searchQuery: '',
+      }
+    })
+    setHighlightedCandidateId(candidateId)
+  }
+  useEffect(() => {
+    if (!highlightedCandidateId || activeTab !== 'items') return
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(itemCardId(highlightedCandidateId))?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'center',
+      })
+    })
+    const timer = window.setTimeout(() => {
+      setHighlightedCandidateId((current) => current === highlightedCandidateId ? null : current)
+    }, 2000)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
+  }, [activeTab, highlightedCandidateId, page])
+
+  useEffect(() => () => {
+    if (searchTimer.current != null) window.clearTimeout(searchTimer.current)
+  }, [])
+
+  const updateSearchInput = (input: string) => {
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      return { ...currentState, searchInput: input, page: 1 }
+    })
+    if (searchTimer.current != null) window.clearTimeout(searchTimer.current)
+    searchTimer.current = window.setTimeout(() => {
+      setItemState((current) => {
+        if (current.result !== result) return current
+        return { ...current, searchQuery: input.trim(), page: 1 }
+      })
+      searchTimer.current = null
+    }, 250)
+  }
+
+  const commitSearchInput = () => {
+    if (searchTimer.current != null) window.clearTimeout(searchTimer.current)
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      return { ...currentState, searchQuery: currentState.searchInput.trim(), page: 1 }
+    })
+    searchTimer.current = null
+  }
+
+  const clearSearch = () => {
+    if (searchTimer.current != null) window.clearTimeout(searchTimer.current)
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      return { ...currentState, searchInput: '', searchQuery: '', page: 1 }
+    })
+    searchTimer.current = null
+  }
+  const changePage = (nextPage: number, scrollToList = false) => {
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      return { ...currentState, page: nextPage }
+    })
+    if (scrollToList) {
+      window.requestAnimationFrame(() => {
+        itemListRef.current?.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          block: 'start',
+        })
+      })
+    }
+  }
+  const clearFilters = () => {
+    setItemState((current) => {
+      const currentState = current.result === result ? current : createItemState(result)
+      const defaults = createItemState(result)
+      return {
+        ...defaults,
+        searchInput: currentState.searchInput,
+        searchQuery: currentState.searchQuery,
+      }
+    })
+  }
   const updateFilters = (changes: Partial<CandidateFilters>) => {
     setItemState((current) => {
       const currentState = current.result === result ? current : createItemState(result)
       return {
         ...currentState,
         filters: { ...currentState.filters, ...changes },
-        visibleCount: 10,
+        page: 1,
       }
     })
   }
@@ -232,7 +343,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
       return {
         ...currentState,
         filters: { ...currentState.filters, [field]: validation.value },
-        visibleCount: 10,
+        page: 1,
         numericInputs: {
           ...currentState.numericInputs,
           [field]: {
@@ -281,7 +392,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
           {response ? 'Searching… Previous results remain visible.' : 'Searching…'}
         </p>
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {response ? (
         <>
           {isTextMode && (
@@ -300,7 +411,31 @@ export default function Results({ value, onChange, onSearch, result, loading, er
               }
             />
           )}
-          {filteredResponse && <TopThreeList response={filteredResponse} />}
+          {filteredResponse && (
+            <section className="space-y-5">
+              <div className="grid items-start gap-6 md:grid-cols-2">
+                <TopThreeList
+                  response={filteredResponse}
+                  onSelectItem={selectTopPick}
+                  pickKeys={['best_value']}
+                  title="Best value picks"
+                />
+                <ValueScatter
+                  response={filteredResponse}
+                  weight={bestValueWeight}
+                  onWeightChange={setBestValueWeight}
+                />
+              </div>
+              <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+                <TopThreeList
+                  response={filteredResponse}
+                  onSelectItem={selectTopPick}
+                  pickKeys={['top_cheapest', 'top_rated']}
+                  splitColumns
+                />
+              </div>
+            </section>
+          )}
           <section className="space-y-4">
             <div role="tablist" aria-label="Product results" className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
               <button
@@ -392,7 +527,7 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                                   className="h-4 w-4"
                                 />
                                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                                <span className="text-slate-500">{option.count}</span>
+                                <span className="text-slate-500 dark:text-slate-400">{option.count}</span>
                               </label>
                             ))}
                           </div>
@@ -494,6 +629,38 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                     </button>
                     </div>
                   </details>
+                  <label className="min-w-60 flex-1 space-y-1 text-sm">
+                    <span className="block font-medium">Search items</span>
+                    <span className="flex w-full rounded border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900">
+                      <input
+                        type="search"
+                        value={searchInput}
+                        onChange={(event) => updateSearchInput(event.currentTarget.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault()
+                            commitSearchInput()
+                          }
+                        }}
+                        className="min-w-0 flex-1 bg-transparent px-3 py-2 outline-none"
+                      />
+                      {searchInput && (
+                        <button
+                          type="button"
+                          aria-label="Clear search"
+                          onClick={clearSearch}
+                          className="min-h-11 min-w-11 rounded-r text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  </label>
+                  <Pagination
+                    totalItems={matchingCandidates.length}
+                    currentPage={page}
+                    onPageChange={(nextPage) => changePage(nextPage)}
+                  />
                 </div>
                 {filterChips.length > 0 && (
                   <div aria-label="Active filters" className="flex flex-wrap gap-2">
@@ -513,29 +680,44 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                   </div>
                 )}
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  Showing {visibleCandidates.length} of {filteredCandidates.length} items
+                  {searchQuery && `Showing ${matchingCandidates.length} matches for '${searchQuery}'`}
+                </p>
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Showing {matchingCandidates.length === 0 ? 0 : pagination.startIndex + 1} to {pagination.endIndex} of {matchingCandidates.length} items
                 </p>
                 {visibleCandidates.length === 0 ? (
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500">
-                    <p>
-                      {filters.condition.length === 0
-                        ? 'Select at least one condition.'
-                        : 'No items match these filters.'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setItemState(createItemState(result))}
-                      className="font-medium text-sky-700 underline dark:text-sky-400"
-                    >
-                      Clear filters
-                    </button>
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+                    {searchQuery ? (
+                      <>
+                        <p>No items match your search.</p>
+                        <button type="button" onClick={clearSearch} className="font-medium text-sky-700 underline dark:text-sky-400">
+                          Clear search
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          {filters.condition.length === 0
+                            ? 'Select at least one condition.'
+                            : 'No items match these filters.'}
+                        </p>
+                        <button type="button" onClick={clearFilters} className="font-medium text-sky-700 underline dark:text-sky-400">
+                          Clear filters
+                        </button>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-4">
                     {visibleMainCandidates.length > 0 && (
                       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {visibleMainCandidates.map((candidate) => (
-                          <ProductCard key={candidate.id} candidate={candidate} />
+                          <ProductCard
+                            key={candidate.id}
+                            id={itemCardId(candidate.id)}
+                            candidate={candidate}
+                            highlighted={highlightedCandidateId === candidate.id}
+                          />
                         ))}
                       </div>
                     )}
@@ -549,32 +731,29 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                         </summary>
                         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
                           {visibleOtherCandidates.map((candidate) => (
-                            <ProductCard key={candidate.id} candidate={candidate} />
+                            <ProductCard
+                              key={candidate.id}
+                              id={itemCardId(candidate.id)}
+                              candidate={candidate}
+                              highlighted={highlightedCandidateId === candidate.id}
+                            />
                           ))}
                         </div>
                       </details>
                     )}
                   </div>
                 )}
-                {visibleCandidates.length < filteredCandidates.length && (
-                  <button
-                    type="button"
-                    onClick={() => setItemState((current) => {
-                      const currentState = current.result === result
-                        ? current
-                        : createItemState(result)
-                      return { ...currentState, visibleCount: currentState.visibleCount + 10 }
-                    })}
-                    className="rounded border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-                  >
-                    Show more
-                  </button>
-                )}
+                <Pagination
+                  totalItems={matchingCandidates.length}
+                  currentPage={page}
+                  onPageChange={(nextPage) => changePage(nextPage)}
+                  onBottomPageChange={(nextPage) => changePage(nextPage, true)}
+                />
               </div>
             ) : (
               <div role="tabpanel" className="space-y-4">
                 {suggestions.length === 0 ? (
-                  <p className="text-sm text-slate-500">No suggestions available yet.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">No suggestions available yet.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {suggestions.map((suggestion, index) => (
@@ -610,9 +789,9 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                   </div>
                 )}
                 {suggestions.length === 0 ? null : selectedSuggestion == null ? (
-                  <p className="text-sm text-slate-500">Choose a suggestion to see matching products.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">Choose a suggestion to see matching products.</p>
                 ) : !selectedSuggestionData ? (
-                  <p className="text-sm text-slate-500">Choose a suggestion to see matching products.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">Choose a suggestion to see matching products.</p>
                 ) : suggestedCandidates.length ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {suggestedCandidates.map((candidate) => (
@@ -620,12 +799,11 @@ export default function Results({ value, onChange, onSearch, result, loading, er
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-500">No products for this suggestion.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">No products for this suggestion.</p>
                 )}
               </div>
             )}
           </section>
-          {filteredResponse && <ValueScatter response={filteredResponse} />}
         </>
       ) : (
         <p>

@@ -246,6 +246,7 @@ function compareNullable(
 export function filterAndRankCandidates(
   candidates: Candidate[],
   filters: CandidateFilters,
+  weight = 0.5,
 ): FilteredCandidates {
   const bounds = getCandidateFilterBounds(candidates)
   const filtered = candidates.filter((candidate) =>
@@ -266,7 +267,7 @@ export function filterAndRankCandidates(
     (!filters.identicalOnly || candidate.match_label == null || candidate.match_label === 'identical'),
   )
 
-  const ranking = topKLists(rankInputs(filtered))
+  const ranking = topKLists(rankInputs(filtered), weight)
   const originalOrder = new Map(filtered.map((candidate, index) => [candidate.id, index]))
   const labelOrder = { identical: 0, similar: 1, none: 2 } as const
   const sorted = filtered.slice().sort((left, right) => {
