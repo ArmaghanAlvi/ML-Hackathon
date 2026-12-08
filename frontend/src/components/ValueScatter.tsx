@@ -3,7 +3,7 @@
 // re-rank best value with the weight slider. "Other results" (not matched to the photo) are drawn in
 // grey and never count toward the frontier or best value. Pinned points show as full cards (up to 3)
 // or as compact rows (4 or more) that jump to the item card.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Candidate, SearchResponse } from '../types/api'
 import { topKLists, type RankInput } from '../lib/ranking'
 import { plotPoints, topPlotCandidates, type PlotPoint } from '../lib/plotCandidates'
@@ -42,6 +42,7 @@ export default function ValueScatter({ response, weight, onWeightChange, onSelec
   const [pinnedIds, setPinnedIds] = useState<string[]>([])
   const plotRef = useRef<HTMLDivElement>(null)
   const pinnedPanelRef = useRef<HTMLDivElement>(null)
+  const weightNoteId = useId()
 
   useEffect(() => {
     if (pinnedIds.length === 0) return
@@ -306,21 +307,33 @@ export default function ValueScatter({ response, weight, onWeightChange, onSelec
           )}
         </div>
       )}
-      <label className="block space-y-1 text-sm">
-        <span className="flex justify-between">
-          <span>Best-value rating weight</span>
-          <span>{weight.toFixed(2)}</span>
-        </span>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value={weight}
-          onChange={(event) => onWeightChange(Number(event.currentTarget.value))}
-          className="w-full"
-        />
-      </label>
+      <div className="space-y-1">
+        <label className="block space-y-1 text-sm">
+          <span className="flex justify-between">
+            <span>Best-value rating weight</span>
+            <span>{weight.toFixed(2)}</span>
+          </span>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={weight}
+            onChange={(event) => onWeightChange(Number(event.currentTarget.value))}
+            aria-describedby={weightNoteId}
+            className="w-full"
+          />
+        </label>
+        {/* w = 0 (left) ranks by price only, w = 1 (right) by rating only: see weightedValue in lib/ranking.ts. */}
+        <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400" aria-hidden="true">
+          <span>Price</span>
+          <span>Rating</span>
+        </div>
+        <p id={weightNoteId} className="text-xs italic text-slate-600 dark:text-slate-400">
+          Slide toward Price to favor cheaper listings (often similar alternatives). Slide toward Rating to favor
+          better-reviewed listings (often the exact product, at a higher price).
+        </p>
+      </div>
       {tooltip && (
         <div
           className="pointer-events-none fixed z-[100] max-h-72 w-[min(20rem,calc(100vw-1rem))] overflow-y-auto shadow-xl"
