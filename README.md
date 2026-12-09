@@ -2,13 +2,48 @@
 
 Snap a photo of a product, get the same item at the best price.
 
-**Live demo:** https://snapshop-813541434237.us-east1.run.app
+**Live demo:** https://snapshop-813541434237.us-east1.run.app (sample results only; see [Live demo (portfolio)](#live-demo-portfolio))
 
 Built in about 2 weeks by a team of 4 for an ML bootcamp hackathon (demo day: Dec 8, 2026).
 
 [![CI](https://github.com/ArmaghanAlvi/SnapShop/actions/workflows/ci.yml/badge.svg)](https://github.com/ArmaghanAlvi/SnapShop/actions/workflows/ci.yml)
 
 <!-- TODO(human): add app screenshot at docs/img/snapshop_results.png -->
+
+## Live demo (portfolio)
+
+https://snapshop-813541434237.us-east1.run.app runs in **demo mode**: every search returns the same sample results (a TI-84 Plus CE calculator), and a banner says so. Live search is off because each one uses paid SerpApi calls.
+
+**In live mode:** your photo goes to Google Lens via SerpApi for candidates, plus a Google Shopping search. Zero-shot SigLIP 2 scores each candidate image against your photo and labels it identical, similar or none at the calibration cutoffs (identical from 0.875, similar from 0.84). The matches are then ranked as Cheapest, Top rated and Best value.
+
+**Live Cloud Run build (Dec 2026):**
+- TI-84 test photo: 30 candidates; the top 6 were labeled identical (scores 0.94–0.97).
+- Search time on 4 vCPU: about 13 s uncached, about 8 s cached (15–30 s at demo time, depending on store image servers).
+- Startup warm-up cut the first search after a deploy from 62 s to 25 s. Going from 2 to 4 vCPU with `OMP_NUM_THREADS=4` cut SigLIP scoring from about 21 s to about 8–9 s.
+- Held-out catalog: frozen SigLIP 2 Recall@5 83.5% vs. 51.9% for ResNet-50.
+- 24 real test photos: NDCG@3 0.867 vs. 0.844 for Lens order, difference +0.023 [−0.031, +0.083], no clear difference ([evaluation](docs/evaluation.md)).
+
+### Run it live yourself
+
+**Locally:** put `SERPAPI_KEY` in `.env` (never commit it), install the model deps (`backend/requirements-models.txt`, or the pinned `backend/requirements-deploy.txt` plus CPU torch), then:
+
+```bash
+VITE_USE_MOCKS=false USE_MOCK_RESPONSE=false MATCHER_BACKEND=siglip make serve
+```
+
+All three variables are needed; `VITE_USE_MOCKS` is baked in at build time. `REVIEWS_BACKEND` is read from the real environment, not from `.env`.
+
+**On Cloud Run (owner only):** switch to live mode, and back to demo mode:
+
+```bash
+gcloud run services update snapshop --region us-east1 --cpu 4 --memory 4Gi --update-env-vars USE_MOCK_RESPONSE=false,MATCHER_BACKEND=siglip,OMP_NUM_THREADS=4,SERPAPI_KEY=<key>
+```
+
+```bash
+gcloud run services update snapshop --region us-east1 --cpu 1 --memory 1Gi --update-env-vars USE_MOCK_RESPONSE=true,MATCHER_BACKEND=histogram --remove-env-vars SERPAPI_KEY,OMP_NUM_THREADS
+```
+
+Redeploy code with `gcloud run deploy snapshop --source . --region us-east1` (service settings carry over).
 
 ## Why SnapShop
 

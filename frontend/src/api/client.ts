@@ -25,6 +25,29 @@ export function getSearchErrorMessage(status: number, responseBody: string): str
   return `search failed: ${status} ${responseBody}`
 }
 
+export interface HealthStatus {
+  status: string
+  mock: boolean
+  demo_cached: boolean
+}
+
+// GET /health (same origin). Returns null on any network, HTTP or parse error; never throws.
+export async function getHealth(): Promise<HealthStatus | null> {
+  try {
+    const res = await fetch('/health', { cache: 'no-store' })
+    if (!res.ok) return null
+    const body = (await res.json()) as Partial<HealthStatus> | null
+    if (!body || typeof body.mock !== 'boolean') return null
+    return {
+      status: typeof body.status === 'string' ? body.status : '',
+      mock: body.mock,
+      demo_cached: body.demo_cached === true,
+    }
+  } catch {
+    return null
+  }
+}
+
 export async function search(req: SearchRequest): Promise<SearchResponse> {
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))

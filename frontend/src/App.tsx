@@ -11,6 +11,7 @@ import { pickInitialTheme, readThemeChoice, saveThemeChoice, type Theme } from '
 import BackToTop from './components/BackToTop'
 import { useToast } from './components/Toast'
 import CompareDrawer from './components/CompareDrawer'
+import DemoModeBanner from './components/DemoModeBanner'
 
 interface SearchResult {
   response: SearchResponse
@@ -92,6 +93,7 @@ export default function App() {
           {USE_MOCKS && <span className="rounded bg-amber-200 px-2 py-0.5 text-amber-900">mock data</span>}
         </nav>
       </header>
+      <DemoModeBanner />
       <main className="mx-auto max-w-5xl p-4">
         <Routes>
           <Route
