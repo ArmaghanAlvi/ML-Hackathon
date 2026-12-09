@@ -12,7 +12,7 @@ Built in about 2 weeks by a team of 4 for an ML bootcamp hackathon (demo day: De
 
 ## Live demo (portfolio)
 
-https://snapshop-813541434237.us-east1.run.app runs in **demo mode**: every search returns the same sample results (a TI-84 Plus CE calculator), and a banner says so. Live search is off because each one uses paid SerpApi calls.
+https://snapshop-813541434237.us-east1.run.app runs in **demo mode**: every search returns the same sample results (a water bottle), and a banner says so. Live search is off because each one uses paid SerpApi calls.
 
 **In live mode:** your photo goes to Google Lens via SerpApi for candidates, plus a Google Shopping search. Zero-shot SigLIP 2 scores each candidate image against your photo and labels it identical, similar or none at the calibration cutoffs (identical from 0.875, similar from 0.84). The matches are then ranked as Cheapest, Top rated and Best value.
 
