@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { USE_MOCKS, getHealth } from '../api/client'
 
 const DEMO_MODE_TEXT =
-  'Demo mode: live search is turned off. Every search returns the same sample results from the hackathon build (a TI-84 Plus CE calculator).'
+  'Demo mode: live search is turned off. Every search returns the same sample results from the hackathon build.'
 
 export default function DemoModeBanner() {
   const [backendMock, setBackendMock] = useState(false)
